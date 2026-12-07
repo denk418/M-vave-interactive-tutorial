@@ -4,7 +4,7 @@
      The steps, their English words and the reference screens are JIANT's (web/manual: tour.js, tour.en.js, shots/),
      GPL-3.0-only, Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant). The protocol: JIANT's web/EDITOR_PROTOCOL.md.
      This page only reads the FM-1: INFO, DESC, STEP_GET, WATCH, PING, TRACK (the query, no argument) and SCREEN,
-     never a command that changes it. The last chapter (a Controlla-style beat) is this page's own.
+     never a command that changes it. The last chapter (a lo-fi beat in the feel of Idealism's "controlla") is this page's own.
      Build: node build.mjs (puts the tutorial's data in at the marker below). -->
 <html lang="ko">
 <head>
@@ -219,32 +219,34 @@ const rich = (s) => esc(s).replace(/\[([^\]]+)\]/g, (m, t) => cap(t));
 const OVERRIDE = {
   "welcome.how": { t: "How it works", d: "At each step this page names what to do on your FM-1 and the screen to do it on, and listens to it over USB: when it sees you did it there, the step is done and the next one comes. Try it now: turn the [SELECT] knob. When a step says \"hold A and touch B\", keep A down while you touch B." },
 };
-/* (this page's own, not the manual's) the last chapter: a dancehall beat in the feel of Drake's "Controlla" (2016,
-   about 94 BPM, B♭ minor), built on the genre's 3+3+2 on T1's DRUM grid. Not the record's drums: its feel. */
+/* (this page's own, not the manual's) the last chapter: a lo-fi hip hop beat in the feel of Idealism's "controlla" (2017,
+   80 BPM, F# major): a boom bap on T1's DRUM grid, swing, the master's TAPE. Not the record's drums: its feel. */
 const bonus = (id, shot, t, d) => ({ id, key: "controlla." + id, do: "", targets: [], shot, t, d });
-DATA.chapters.push({ id: "controlla", t: "보너스: Controlla 비트", d: "DRUM-X 그리드로 Controlla 느낌의 댄스홀 비트를 직접 찍어 봐요.", steps: [
-  bonus("intro", "drumx", "보너스: Controlla 느낌 댄스홀 비트",
-    "마지막으로 비트를 하나 직접 찍어 봐요. Drake의 \"Controlla\"(2016)는 느긋한 댄스홀 곡이에요. 원곡은 약 94 BPM, B♭ minor예요. 여기서는 원곡의 드럼을 그대로 옮기지 않고, 같은 장르의 기본 리듬인 3+3+2로 그 느낌을 만들어요. 킥은 마디에 두 번 느긋하게, 림샷이 3+3+2를 치고, 클랩이 2박과 4박, 하이햇이 그 사이를 채워요."),
+DATA.chapters.push({ id: "controlla", t: "보너스: controlla lo-fi 비트", d: "DRUM-X 그리드로 Idealism 〈controlla〉 느낌의 lo-fi 힙합 비트를 직접 찍어 봐요.", steps: [
+  bonus("intro", "drumx", "보너스: Idealism 〈controlla〉 느낌 lo-fi 비트",
+    "마지막으로 비트를 하나 직접 찍어 봐요. Idealism의 〈controlla〉(2017)는 느긋한 lo-fi 힙합이에요. 약 80 BPM, F♯ major예요. 원곡을 그대로 옮기지는 않아요. lo-fi 힙합의 기본인 붐뱁 드럼에 스윙과 테이프 질감을 더해 그 느낌을 만들어요: 묵직한 킥, 2박과 4박의 스네어, 8분음표 하이햇, 살짝 밀린 그루브."),
   bonus("track", "home", "DRUM-X 트랙 고르기",
     "[ALGORITHM]을 돌려 DRUM-X 트랙을 고르세요. 처음 상태라면 T1이 DRUM-X예요."),
-  bonus("tempo", "global", "템포 94",
-    "[GLO]를 누른 채로 [SELECT]를 돌려 템포를 94 근처(92–96)로 맞추세요. 원곡처럼 느긋한 속도예요."),
+  bonus("tempo", "global", "템포 80",
+    "[GLO]를 누른 채로 [SELECT]를 돌려 템포를 80 근처(78–82)로 맞추세요. lo-fi다운 느긋한 속도예요."),
   bonus("grid", "drum", "드럼 그리드 열기",
     "[SEQ]를 누르세요. DRUM-X 트랙의 SEQ › STEP은 드럼 그리드예요. 흰 건반 16개([F3]부터 [G5]까지)가 스텝 1–16이고, 검은 건반 1–8이 소리(레인)를 골라요: [F#3] KICK, [G#3] SNARE, [A#3] CLAP, [C#4] HAT CL, [D#4] HAT OP, [F#4] TOM, [G#4] RIM, [A#4] BELL."),
   bonus("clear", "drum", "빈 패턴에서 시작",
     "[REC]를 누른 채로 [F3]을 누르면 이 트랙의 스텝이 모두 지워져요. 따로 묻지 않아요. 잘못 지웠으면 [GLO]를 누른 채로 [G4](UNDO)로 되돌려요."),
-  bonus("kick", "drum", "킥: 스텝 1, 9",
-    "[F#3]을 한 번 눌러 KICK 레인을 고르고, 흰 건반 [F3](스텝 1)과 [G4](스텝 9)를 누르세요. 마디에 두 번, 느긋하게 떨어지는 킥이에요. 잘못 누른 스텝은 그 건반을 한 번 더 누르면 빠져요."),
-  bonus("rim", "drum", "림샷: 3+3+2",
-    "[G#4]로 RIM 레인을 고르고 [F3] [B3] [E4] [G4] [C5] [F5]를 누르세요: 스텝 1, 4, 7, 9, 12, 15. 세 칸, 세 칸, 두 칸 간격이 반복돼요. 이게 댄스홀의 3+3+2예요."),
-  bonus("clap", "drum", "클랩: 2박과 4박",
-    "[A#3]로 CLAP 레인을 고르고 [C4](스텝 5)와 [D5](스텝 13)를 누르세요."),
-  bonus("hat", "drum", "하이햇: 사이사이",
-    "[C#4]로 HAT CL 레인을 고르고 [A3] [E4] [B4] [F5]를 누르세요: 스텝 3, 7, 11, 15. 박과 박 사이를 채워요."),
+  bonus("kick", "drum", "킥: 스텝 1, 8, 11",
+    "[F#3]을 한 번 눌러 KICK 레인을 고르고, 흰 건반 [F3](스텝 1), [F4](스텝 8), [B4](스텝 11)를 누르세요. 첫 박에 한 번, 마디 뒤쪽에 엇박으로 두 번 오는 붐뱁 킥이에요. 잘못 누른 스텝은 그 건반을 한 번 더 누르면 빠져요."),
+  bonus("snare", "drum", "스네어: 2박과 4박",
+    "[G#3]로 SNARE 레인을 고르고 [C4](스텝 5)와 [D5](스텝 13)를 누르세요. 힙합의 백비트예요."),
+  bonus("hat", "drum", "하이햇: 8분음표",
+    "[C#4]로 HAT CL 레인을 고르고 홀수 스텝을 모두 누르세요: [F3] [A3] [C4] [E4] [G4] [B4] [D5] [F5] (스텝 1, 3, 5, 7, 9, 11, 13, 15)."),
+  bonus("swing", "layer_seq_tools", "스윙: 살짝 밀린 그루브",
+    "[SEQ]를 누른 채로 [KNOB 3](SWING)을 오른쪽으로 조금 돌리세요. 짝수 스텝이 살짝 늦게 와서 lo-fi 특유의 느슨한 그루브가 돼요."),
   bonus("play", "drum", "들어 보기",
-    "[PLAY]를 누르세요. 느긋하게 튀는 댄스홀 그루브가 나와요. 돌아가는 동안에도 레인을 고르고 스텝을 더하거나 빼면 바로 바뀌어요. 킥을 스텝 7이나 15에 하나 더 넣어 보세요."),
+    "[PLAY]를 누르세요. 돌아가는 동안에도 레인을 고르고 스텝을 더하거나 빼면 바로 바뀌어요. 스네어 앞 스텝 4나 12에 킥을 하나 더 넣어 보세요."),
+  bonus("tape", "drum", "테이프 질감",
+    "lo-fi의 바랜 소리를 더해요. [FX]를 누르고 [SELECT]를 오른쪽 끝(EQ)까지 돌린 다음 왼쪽으로 한 칸 가면 TAPE 페이지예요. [KNOB 1](TAPE)로 테이프를 걸고 [KNOB 2](WOW)로 음이 살짝 흔들리게 해 보세요."),
   bonus("more", "scl", "더 해 보기",
-    "베이스나 코드를 얹으려면 먼저 [SCL]에서 키를 원곡처럼 B♭ 마이너로 맞추세요(ROOT A#). 그다음 [ALGORITHM]으로 다른 트랙을 골라 연주하거나 스텝을 찍어요. 마음에 들면 SAVE › PART SLOTS에 파트로 저장해 두세요. 수고했어요!"),
+    "코드나 멜로디를 얹으려면 먼저 [SCL]에서 키를 원곡처럼 F♯ major로 맞추세요(ROOT F#). SCL의 CHORD를 켜면 건반 하나로 스케일의 코드가 나와서 lo-fi 코드를 깔기 쉬워요. [ALGORITHM]으로 다른 트랙을 골라 연주하거나 스텝을 찍고, 마음에 들면 SAVE › PART SLOTS에 파트로 저장해 두세요. 수고했어요!"),
 ] });
 const flat = [];
 DATA.chapters.forEach((c, ci) => c.steps.forEach((s, si) => flat.push({ ...s, ...(OVERRIDE[s.key] || {}), ci, si })));
@@ -285,6 +287,7 @@ const AT = {
   MODES:    { sec: "SEQ", pages: ["MODES", "MELODY"], label: "SEQ › MODES", how: "EUCLID에서 [SELECT]를 오른쪽으로 한 칸 (멜로디 트랙에서는 이름이 MELODY)" },
   EUCL_ANY: { sec: "SEQ", pages: ["EUCLID", "MODES", "MELODY"], label: "SEQ › EUCLID", how: "EUCL 탭이 나올 때까지 [SEQ]를 여러 번 눌러요" },
   FX:       { sec: "FX", label: "FX", how: "[FX] 누르기" },
+  TAPE:     { sec: "FX", pages: ["TAPE"], label: "FX › TAPE", how: "[FX]를 누르고 [SELECT]를 오른쪽 끝(EQ)까지 돌린 다음 왼쪽으로 한 칸" },
   MIXER:    { sec: "GLO", pages: ["MIXER"], label: "GLO › MIXER", how: "[GLO] 누르기. 다른 페이지가 나오면 MIXER가 나올 때까지 [GLO]를 더 눌러요" },
   SYSTEM:   { sec: "GLO", pages: ["SYSTEM"], label: "GLO › SYSTEM", how: "[GLO]를 눌러 SETUP 탭(GLOBAL)으로 간 다음 [SELECT]를 오른쪽으로 한 칸" },
   ENV:      { sec: "ENV", label: "ENV", how: "[ENV] 누르기" },
@@ -328,6 +331,7 @@ const T = {
   change: (ev) => ["param", "reload", "step", "punch", "mutate"].includes(ev.kind),
   mute: (ev) => ev.kind === "param" && !ev.scope,
   tempo: (ev) => ev.kind === "param" && ev.scope === 1 && ev.id === 0,                          // (G_BPM)
+  swing: (ev) => ev.kind === "param" && !ev.scope && ev.track == null && ev.id === 31,            // (P_SSWING: the SEQ layer's KNOB 3)
   tempoIn: (lo, hi) => (ev) => T.tempo(ev) && ev.v >= lo && ev.v <= hi,                          // (G_BPM: whole BPM, 40..240)
   play: (ev) => ev.kind === "transport",
   start: (ev) => ev.kind === "transport" && ev.playing === 1,
@@ -432,16 +436,18 @@ const RULES = {
   "connect.usb":     { note: SYS2 },
   "connect.bt":      { note: SYS2 },
   "next.search":     { note: "레퍼런스와 검색은 JIANT 매뉴얼 페이지에 있어요. 이 파일에는 없어요." },
-  "controlla.intro": { note: "이 챕터는 JIANT 매뉴얼이 아니라 이 페이지가 덧붙인 거예요. 원곡의 드럼을 옮긴 게 아니라 같은 장르의 리듬으로 만든 비트예요." },
+  "controlla.intro": { note: "이 챕터는 JIANT 매뉴얼이 아니라 이 페이지가 덧붙인 거예요. 원곡을 옮긴 게 아니라 같은 장르(lo-fi 힙합)의 리듬으로 만든 비트예요." },
   "controlla.track": { chips: [state("ALGORITHM", "돌려서 DRUM-X 트랙으로", "watch", () => dev.engine === 10)] },
-  "controlla.tempo": { chips: [hold("GLO"), ev("SELECT", "돌려서 92–96", "watch", T.tempoIn(92, 96))] },
+  "controlla.tempo": { chips: [hold("GLO"), ev("SELECT", "돌려서 78–82", "watch", T.tempoIn(78, 82))] },
   "controlla.grid":  { at: AT.STEP, go: "SEQ", chips: [state("DRUM-X", "트랙", "watch", () => dev.engine === 10)] },
   "controlla.clear": { chips: [hold("REC"), ev("F3", "건반", "watch", (e) => e.kind === "step" || e.kind === "reload")] },
-  "controlla.kick":  { at: AT.STEP, chips: [lane(0, [1, 9])], note: "이 단계부터는 FM-1의 스텝을 직접 읽어서, 맞는 스텝에 맞는 소리가 켜졌는지 확인해요." },
-  "controlla.rim":   { at: AT.STEP, chips: [lane(6, [1, 4, 7, 9, 12, 15])] },
-  "controlla.clap":  { at: AT.STEP, chips: [lane(2, [5, 13])] },
-  "controlla.hat":   { at: AT.STEP, chips: [lane(3, [3, 7, 11, 15])] },
+  "controlla.kick":  { at: AT.STEP, chips: [lane(0, [1, 8, 11])], note: "이 단계부터는 FM-1의 스텝을 직접 읽어서, 맞는 스텝에 맞는 소리가 켜졌는지 확인해요." },
+  "controlla.snare": { at: AT.STEP, chips: [lane(1, [5, 13])] },
+  "controlla.hat":   { at: AT.STEP, chips: [lane(3, [1, 3, 5, 7, 9, 11, 13, 15])] },
+  "controlla.swing": { chips: [hold("SEQ"), ev("KNOB 3", "돌리기", "watch", T.swing)] },
   "controlla.play":  { chips: [ev("PLAY", "누르기", "perf", T.play)] },
+  "controlla.tape":  { at: AT.TAPE, go: ["FX", "→ SELECT로 TAPE"], chips: [man("KNOB 1", "돌리기")],
+                       note: "TAPE와 WOW 값은 USB로 알려 주지 않아요. TAPE 페이지에 오면 화면은 확인되니, 노브를 돌려 본 다음 다음을 누르세요." },
 };
 /* (a step this table does not know, from a newer manual: its controls, told but not checked) */
 const ruleOf = (s) => RULES[s.key] || { chips: s.targets.map((t) => man(norm(t), verb(norm(t)))) };

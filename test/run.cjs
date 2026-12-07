@@ -344,12 +344,12 @@ async function notOk(page, why) { await sleep(70); assert.strictEqual(await isOk
       await fm(page, () => __fm1.reload(10, 0, 0));              // T1: DRUM-X
       await waitOk(page);
     });
-    await check("bonus: the tempo counts only near 94", async () => {
+    await check("bonus: the tempo counts only near 80", async () => {
       await goKey(page, "controlla.tempo");
       await fm(page, () => __fm1.hold("GLO"));
-      await fm(page, () => __fm1.param(1, 0, 110));
-      await notOk(page, "110 BPM counted");
       await fm(page, () => __fm1.param(1, 0, 94));
+      await notOk(page, "94 BPM counted");
+      await fm(page, () => __fm1.param(1, 0, 80));
       await waitOk(page);
       await fm(page, () => __fm1.release());
     });
@@ -371,7 +371,8 @@ async function notOk(page, why) { await sleep(70); assert.strictEqual(await isOk
       await fm(page, () => __fm1.tap(0, 2));                     // (off again)
       await fm(page, () => __fm1.tap(0, 0));
       await fm(page, () => __fm1.tap(3, 0));                     // a kick too many: step 4
-      await fm(page, () => __fm1.tap(8, 0));
+      await fm(page, () => __fm1.tap(7, 0));
+      await fm(page, () => __fm1.tap(10, 0));
       await sleep(150);
       assert.strictEqual(await isOk(page), false, "an extra kick on step 4 passed");
       assert.match(await page.textContent("#todo"), /스텝 4 빼기/);
@@ -380,10 +381,28 @@ async function notOk(page, why) { await sleep(70); assert.strictEqual(await isOk
       await waitOk(page);
     });
     await check("bonus: a lane step already on the grid is done at once, and waits", async () => {
-      await page.evaluate(() => { for (const i of [3, 6, 11, 14]) __fm1.tap(i, 6); __fm1.tap(0, 6); __fm1.tap(8, 6); });
+      await page.evaluate(() => { __fm1.tap(4, 1); __fm1.tap(12, 1); });
       await sleep(100);
-      await goKey(page, "controlla.rim");
+      await goKey(page, "controlla.snare");
       await page.waitForFunction(() => run.ok && run.already, null, { timeout: 1500 });
+    });
+    await check("bonus: swing is SEQ held + its KNOB 3 (P_SSWING), not another knob", async () => {
+      await goKey(page, "controlla.swing");
+      await fm(page, () => __fm1.hold("SEQ"));
+      await fm(page, () => __fm1.param(0, 29, 16));              // KNOB 1: LEN
+      await notOk(page, "LEN counted as SWING");
+      await fm(page, () => __fm1.param(0, 31, 20));
+      await waitOk(page);
+      await fm(page, () => __fm1.release());
+    });
+    await check("bonus: TAPE is told by its page, its knobs can't be", async () => {
+      await goKey(page, "controlla.tape");
+      await fm(page, () => __fm1.screen("FX", "TAPE"));
+      await sleep(80);
+      assert.match(await page.textContent("#where"), /지금 여기예요/);
+      assert.match(await page.textContent("#todo"), /확인 불가/);
+      assert.strictEqual(await isOk(page), false);
+      await fm(page, () => __fm1.screen("SEQ", "STEP"));
     });
     await check("still only read-only commands, the grid's reads included", async () => {
       const f = await page.evaluate(() => __fm1.sent.filter((a) => a[0] === 0xF0));
