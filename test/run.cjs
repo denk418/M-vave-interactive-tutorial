@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drives dist/jiant-live-tutorial.html in Chromium against a simulated FM-1 (a Web MIDI stand-in that answers as
-// JIANT FM's editor protocol does: INFO, WATCH, PING, DESC, SCREEN and the pushes 23 24 26 40 41 42 43).
+// JIANT FM's editor protocol does: INFO, DESC, STEP_GET, WATCH, PING, TRACK, SCREEN and the pushes 23 24 26 40 41 42 43).
+// Push 43 as V10.8.82 sends it (firmware/src/editor.c ed_perf): section, the page's name, 0, the layer. No button, no knob.
 //   node test/run.cjs [--shots DIR]
 const { chromium } = require("playwright");
 const path = require("path");
@@ -11,7 +12,7 @@ const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.index
 
 /* runs in the page before its own script: the simulated FM-1 */
 function fakeFm1(cfg) {
-  const UI_BUTTONS = ["FX", "SCL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"];
+  const SECTIONS = ["HOME", "EDIT", "SEQ", "FX", "GLO", "ENV", "LFO", "SCL", "ARP", "SAVE"];
   const UI_LAYERS = ["", "FX", "GLO", "SCL", "EDIT", "SEQ", "REC", "SAVE", "MACRO"];
   const frame = (cmd, a = []) => [0xF0, 0x7D, 0x46, 0x4C, cmd, ...a, 0xF7];
   const s0 = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
@@ -20,7 +21,7 @@ function fakeFm1(cfg) {
     open() { this.connection = "open"; return Promise.resolve(this); }, close() { return Promise.resolve(this); },
     addEventListener() {}, removeEventListener() {} };
   const deliver = (bytes) => setTimeout(() => input.onmidimessage && input.onmidimessage({ data: Uint8Array.from(bytes) }), 1);
-  const st = { section: 0, page: "HOME", layer: 0, knobs: ["CUT", "RES", "ENV", "TYPE"], screenOn: false, watch: 0 };
+  const st = { section: 0, page: "ECOSYSTEM", layer: 0, sel: 0, screenOn: false, watch: 0, eng: [10, 5, 14, 3, 0, 12], hits: new Array(64).fill(0) };
   const sent = [];
   /* the screen: rows of literal colours and runs, one frame a row; rows 100..139 reuse a colour by its table slot */
   const hash = (c) => ((c >> 11) * 3 + ((c >> 5) & 63) * 5 + (c & 31) * 7) & 63;
@@ -35,7 +36,7 @@ function fakeFm1(cfg) {
       deliver(frame(79, [0, 0, 0, y & 127, y >> 7, 240 & 127, 240 >> 7, 1, 0, 0, 0, 0, ...tk]));
     }
   }
-  const ui43 = (button) => frame(43, [st.section, ...s0(st.page), st.layer, button, ...st.knobs.flatMap(s0)]);
+  const ui43 = () => frame(43, [st.section, ...s0(st.page), st.layer]);
   const output = { id: "out1", name: "FM-1 MIDI", type: "output", state: "connected", connection: "closed",
     open() { this.connection = "open"; return Promise.resolve(this); }, close() { return Promise.resolve(this); },
     send(d) {
@@ -48,8 +49,10 @@ function fakeFm1(cfg) {
         const took = args[0] & cfg.watchBits, fresh = took & ~st.watch; st.watch = took;
         deliver(frame(22, [took]));
         if (fresh & 4) deliver(frame(40, [0, 0, 0, 0]));                 // (each bit asked anew: the state first)
-        if (fresh & 32) deliver(ui43(127));
+        if (fresh & 32) deliver(ui43());
       } else if (cmd === 25) deliver(frame(25, [0]));
+      else if (cmd === 27 && !args.length) deliver(frame(27, [st.sel, 6, ...[0, 1, 2, 3, 4, 5].flatMap((t) => [st.eng[t], 0, ...e14(100), 0, 0])]));
+      else if (cmd === 6) { const i = args[0], h = st.hits[i]; deliver(frame(6, [i, 0, 0, 0, 0, 0, 0, 0, 0, h & 127, 0, h >> 7, 100, 1, 0, 0, 0, 0, 0, 0, 0, 0])); }
       else if (cmd === 5) deliver(frame(5, [args[0], args[1], 0, ...e14(0), ...e14(127), ...e14(64), ...s0(args[1] === 20 ? "CUT" : "P" + args[1]), ...s0("")]));
       else if (cmd === 78 && cfg.screen) {
         const op = args[0];
@@ -60,18 +63,15 @@ function fakeFm1(cfg) {
     } };
   window.__fm1 = {
     sent,
-    press(name, { layer, page, section } = {}) {               // a button down (and what it opens)
-      const b = UI_BUTTONS.indexOf(name);
-      if (layer !== undefined) st.layer = UI_LAYERS.indexOf(layer);
-      if (page !== undefined) st.page = page;
-      if (section !== undefined) st.section = section;
-      deliver(ui43(b));
-    },
-    release(name) { st.layer = 0; deliver(ui43(UI_BUTTONS.indexOf(name) | 64)); },
-    page(p, section) { st.page = p; if (section !== undefined) st.section = section; deliver(ui43(127)); },
+    screen(section, page) { st.section = SECTIONS.indexOf(section); st.page = page; deliver(ui43()); },   // (a button or SELECT moved it)
+    menu() { st.page = "MENU"; deliver(ui43()); },
+    hold(layer) { st.layer = UI_LAYERS.indexOf(layer); deliver(ui43()); },                              // (a button held: its layer)
+    release() { st.layer = 0; deliver(ui43()); },
     param(scope, id, v) { deliver(frame(23, [scope, id, ...e14(v)])); },
-    reload(engine, preset, track) { deliver(frame(24, [engine, preset, track])); },
-    step(i) { deliver(frame(26, [i, 0])); },
+    reload(engine, preset, track = st.sel) { st.sel = track; st.eng[track] = engine; deliver(frame(24, [engine, preset, track])); },
+    tap(i, lane) { st.hits[i] ^= 1 << lane; deliver(frame(26, [i, st.sel])); },          // (a white key on the DRUM grid, lane picked)
+    clear() { st.hits.fill(0); deliver(frame(24, [st.eng[st.sel], 0, st.sel])); for (let i = 0; i < 16; i++) deliver(frame(26, [i, st.sel])); },
+    step(i) { deliver(frame(26, [i, st.sel])); },
     transport(playing) { deliver(frame(40, [playing, 0, 1, 0])); },
     punch(bits) { deliver(frame(41, [bits & 127, (bits >> 7) & 127, (bits >> 14) & 127, (bits >> 21) & 127, 0])); },
     note(n) { deliver([0x90, n, 100]); setTimeout(() => deliver([0x80, n, 0]), 30); },
@@ -106,28 +106,46 @@ const goKey = (page, key) => page.evaluate((k) => go(flat.findIndex((s) => s.key
 const title = (page) => page.textContent("#title");
 const stepKey = (page) => page.evaluate(() => flat[pos].key);
 const isOk = (page) => page.evaluate(() => run.ok);
+const fm = (page, fn, ...a) => page.evaluate(fn, ...a);
+const waitOk = (page) => page.waitForFunction(() => run.ok, null, { timeout: 1000 });
+async function notOk(page, why) { await sleep(70); assert.strictEqual(await isOk(page), false, why); }
 
 (async () => {
   const browser = await chromium.launch();
 
-  console.log("JIANT FM with button and page pushes (WATCH 63)");
+  console.log("JIANT FM V10.8.82: the screen pushes (WATCH 63)");
   await session(browser, { version: "JIANT V10.8.82", watchBits: 63, screen: true }, async (page) => {
     await check("starts on the first step, not connected", async () => {
       assert.strictEqual(await stepKey(page), "welcome.hello");
       assert.match(await page.textContent("#pill"), /연결 안 됨/);
       assert.match(await page.textContent("#status"), /읽어 보고/);
     });
+    await check("every step with a control has its rule (screen and check)", async () => {
+      const missing = await page.evaluate(() => flat.filter((s) => s.do && !RULES[s.key]).map((s) => s.key));
+      assert.deepStrictEqual(missing, []);
+    });
+    await check("without a connection a step still names its screen and the way there", async () => {
+      await goKey(page, "euclid.density");
+      const w = await page.textContent("#where");
+      assert.match(w, /SEQ › EUCLID/); assert.match(w, /가는 법/);
+    });
+    await goKey(page, "welcome.hello");
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "0-not-connected.png") });
     await page.click("#connect");
     await page.waitForFunction(() => /연결됨/.test(document.getElementById("pill").textContent));
-    await check("connects: version, capabilities", async () => {
+    await page.waitForFunction(() => ui.known, null, { timeout: 1500 });
+    await check("connects: version, capabilities, the screen it is on, the selected track", async () => {
       assert.match(await page.textContent("#pill"), /JIANT V10\.8\.82/);
-      const caps = await page.evaluate(() => ({ ...caps }));
-      assert.deepStrictEqual([caps.link, caps.watch, caps.perf, caps.ui], [true, true, true, true]);
+      const c = await page.evaluate(() => ({ ...caps }));
+      assert.deepStrictEqual([c.link, c.watch, c.perf, c.ui], [true, true, true, true]);
+      assert.deepStrictEqual(await page.evaluate(() => [ui.section, ui.page, ui.layer, dev.sel]), ["HOME", "ECOSYSTEM", "", 0]);
+      assert.match(await page.textContent("#where"), /FM-1 지금\s*HOME › ECOSYSTEM/);
     });
-    await check("only read-only commands were sent", async () => {
-      const cmds = await page.evaluate(() => [...new Set(__fm1.sent.filter((a) => a[0] === 0xF0).map((a) => a[4]))]);
-      for (const c of cmds) assert.ok([1, 5, 22, 25, 78].includes(c), `sent command ${c}`);
+    await check("only read-only commands were sent (TRACK only as a query)", async () => {
+      const f = await page.evaluate(() => __fm1.sent.filter((a) => a[0] === 0xF0));
+      for (const a of f) assert.ok([1, 5, 6, 22, 25, 27, 78].includes(a[4]), `sent command ${a[4]}`);
+      for (const a of f.filter((a) => a[4] === 6)) assert.strictEqual(a.length, 7, "STEP_GET takes the index alone");
+      for (const a of f.filter((a) => a[4] === 27)) assert.strictEqual(a.length, 6, "TRACK with an argument would select a track");
     });
     await check("screen mirror decodes runs and table colours", async () => {
       await page.waitForFunction(() => scr.got, null, { timeout: 3000 });
@@ -142,101 +160,241 @@ const isOk = (page) => page.evaluate(() => run.ok);
     });
     await check("the initial state pushes do not complete a step", async () => {
       await goKey(page, "gen.play");
-      await sleep(100);
-      assert.strictEqual(await isOk(page), false);
+      await notOk(page);
     });
-    await page.click("#next");   // gen.play -> gen.again; back to test
     await goKey(page, "welcome.how");
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "1-waiting-select.png") });
-    await check("SELECT: a page change on the FM-1 completes it and moves on", async () => {
-      await page.evaluate(() => __fm1.page("FILTER"));
-      await page.waitForFunction(() => run.ok || flat[pos].key !== "welcome.how", null, { timeout: 1000 });
-      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "2-done-select.png") });
+    await check("SELECT: a page change in the section completes it and moves on", async () => {
+      await fm(page, () => __fm1.screen("HOME", "LIFE"));
+      await waitOk(page);
       await page.waitForFunction(() => flat[pos].key === "welcome.emu", null, { timeout: 3000 });
     });
-    await check("a button press alone does not count as turning a knob", async () => {
-      await goKey(page, "panel.knobs");                          // KNOB 1
-      await page.evaluate(() => __fm1.press("SEQ", { page: "PATTERN", section: 2 }));
-      await sleep(80);
-      assert.strictEqual(await isOk(page), false);
-      await page.evaluate(() => __fm1.param(0, 20, 71));
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
+    await check("KNOB 1 step: SELECT (a page change) does not count", async () => {
+      await goKey(page, "panel.knobs");
+      assert.match(await page.textContent("#where"), /HOME › ECOSYSTEM/);
+      await fm(page, () => __fm1.screen("HOME", "MACROS"));
+      await notOk(page, "SELECT counted as KNOB 1");
+      assert.match(await page.textContent("#status"), /SELECT로 페이지만 바뀌었어요/);
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "2-select-is-not-a-knob.png") });
     });
-    await check("the right button: SEQ (not a release left from the step before, not another button)", async () => {
+    await check("KNOB 1 step: PRESETS and ALGORITHM (reloads) do not count", async () => {
+      await fm(page, () => __fm1.reload(2, 5));
+      await notOk(page, "PRESETS counted");
+      await fm(page, () => __fm1.reload(3, 0, 1));
+      await notOk(page, "ALGORITHM counted");
+    });
+    await check("KNOB 1 step: a knob on another screen does not count, and says where to go", async () => {
+      await fm(page, () => __fm1.screen("SEQ", "STEP"));
+      await fm(page, () => __fm1.param(0, 20, 70));
+      await notOk(page, "a knob on SEQ counted for a HOME step");
+      assert.match(await page.textContent("#status"), /HOME › ECOSYSTEM/);
+      assert.match(await page.textContent("#where"), /아직 아니에요/);
+    });
+    await check("KNOB 1 step: a knob while a button is held (its layer) does not count", async () => {
+      await fm(page, () => __fm1.screen("HOME", "ECOSYSTEM"));
+      await fm(page, () => __fm1.hold("GLO"));
+      await fm(page, () => __fm1.param(0, 20, 71));
+      await notOk(page, "a layer's knob counted");
+      await fm(page, () => __fm1.release());
+    });
+    await check("KNOB 1 step on HOME: another knob (by its parameter) does not count, and says which it was", async () => {
+      assert.match(await page.textContent("#where"), /지금 여기예요/);
+      assert.strictEqual(await page.evaluate(() => dev.engine), 3, "T2's engine from the reload (MATH: KNOB 1..4 = P_E1 P_E2 P_E3 P_REL)");
+      await fm(page, () => __fm1.param(0, 117, 30));             // KNOB 2
+      await notOk(page, "KNOB 2 counted as KNOB 1");
+      assert.match(await page.textContent("#status"), /KNOB 2을\(를\) 돌렸어요/);
+    });
+    await check("KNOB 1 step on HOME: KNOB 1 completes it", async () => {
+      await fm(page, () => __fm1.param(0, 116, 72));
+      await waitOk(page);
+    });
+    await check("ALGORITHM is a reload with another track, PRESETS one with the same track", async () => {
+      await goKey(page, "panel.algorithm");
+      await fm(page, () => __fm1.reload(1, 7));                  // (same track: PRESETS)
+      await notOk(page, "PRESETS counted as ALGORITHM");
+      await fm(page, () => __fm1.reload(4, 0, 2));
+      await waitOk(page);
+      await goKey(page, "panel.presets");
+      await fm(page, () => __fm1.reload(5, 0, 3));               // (another track: ALGORITHM)
+      await notOk(page, "ALGORITHM counted as PRESETS");
+      await fm(page, () => __fm1.reload(5, 1));
+      await waitOk(page);
+    });
+    await check("a button step: done when the FM-1 gets to that section", async () => {
+      await fm(page, () => __fm1.screen("HOME", "ECOSYSTEM"));
       await goKey(page, "panel.buttons");                        // SEQ
-      await page.evaluate(() => __fm1.release("SEQ"));           // (SEQ was still held from the step before)
-      await sleep(60);
-      assert.strictEqual(await isOk(page), false, "a release should not count");
-      await page.evaluate(() => __fm1.press("EDIT"));
-      await sleep(60);
-      assert.strictEqual(await isOk(page), false, "EDIT should not count");
-      await page.evaluate(() => __fm1.press("SEQ"));
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
-      await page.evaluate(() => { __fm1.release("EDIT"); __fm1.release("SEQ"); });
-      await sleep(30);
+      await fm(page, () => __fm1.screen("EDIT", "OSC"));
+      await notOk(page, "EDIT counted as SEQ");
+      await fm(page, () => __fm1.screen("SEQ", "STEP"));
+      await waitOk(page);
+      await page.waitForFunction(() => flat[pos].key === "panel.keys", null, { timeout: 3000 });
+    });
+    await check("a screen step already there: done, but it waits for 다음", async () => {
+      await goKey(page, "seq.roll");                             // SEQ › STEP: there already
+      assert.strictEqual(await isOk(page), true);
+      assert.match(await page.textContent("#status"), /이미 이 화면/);
+      await sleep(1900);
+      assert.strictEqual(await stepKey(page), "seq.roll");
+    });
+    await check("EUCLID density: a step change on STEP does not count, on EUCLID it does", async () => {
+      await goKey(page, "euclid.density");
+      await fm(page, () => __fm1.step(2));
+      await notOk(page);
+      await fm(page, () => __fm1.screen("SEQ", "EUCLID"));
+      await notOk(page, "getting there is not the knob");
+      await fm(page, () => __fm1.step(4));
+      await waitOk(page);
+    });
+    await check("MENU: holding HOME", async () => {
+      await goKey(page, "nav.menu");
+      await fm(page, () => __fm1.menu());
+      await waitOk(page);
+      await fm(page, () => __fm1.screen("HOME", "ECOSYSTEM"));
     });
     await check("a key: E4 by its note (any octave)", async () => {
-      await goKey(page, "sound.play");                           // E4
-      await page.evaluate(() => __fm1.note(62));                 // D4: no
-      await sleep(60);
-      assert.strictEqual(await isOk(page), false);
-      await page.evaluate(() => __fm1.note(76));                 // E5: the same key with OCT+
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
+      await goKey(page, "sound.play");
+      await fm(page, () => __fm1.note(62));                      // D4: no
+      await notOk(page);
+      await fm(page, () => __fm1.note(76));                      // E5: the same key with OCT+
+      await waitOk(page);
     });
     await check("PLAY by the transport push", async () => {
       await goKey(page, "gen.play");
-      await page.evaluate(() => __fm1.transport(1));
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
+      await fm(page, () => __fm1.transport(1));
+      await waitOk(page);
+      await fm(page, () => __fm1.transport(0));
     });
-    await check("combo GLO+G4: the key before the hold does not count", async () => {
-      await page.evaluate(() => __fm1.transport(0));
+    await check("GLO+G4: a change before the hold does not count, nor the hold alone", async () => {
       await goKey(page, "gen.undo");
-      await page.evaluate(() => __fm1.reload(2, 3, 0));          // something changes, GLO not held
-      await sleep(60);
-      assert.strictEqual(await isOk(page), false);
-      await page.evaluate(() => __fm1.press("GLO", { layer: "GLO" }));
-      await sleep(60);
-      assert.strictEqual(await isOk(page), false, "holding GLO alone is not the combo");
-      assert.deepStrictEqual(await page.evaluate(() => run.got), [true, false], "only GLO shown as done");
+      await fm(page, () => __fm1.reload(2, 3));
+      await notOk(page);
+      await fm(page, () => __fm1.hold("GLO"));
+      await notOk(page, "holding GLO alone is not the combo");
+      assert.deepStrictEqual(await page.evaluate(() => run.chips.map((c) => c.done)), [true, false]);
       await page.waitForFunction(() => !document.getElementById("scrwait").checkVisibility());
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "3-combo-half.png") });
     });
-    await check("combo GLO+G4: the key while GLO is held completes it", async () => {
-      await page.evaluate(() => __fm1.reload(2, 4, 0));
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
-      await page.evaluate(() => __fm1.release("GLO"));
+    await check("GLO+G4: the change while GLO is held completes it", async () => {
+      await fm(page, () => __fm1.reload(2, 4));
+      await waitOk(page);
+      await fm(page, () => __fm1.release());
     });
-    await check("combo told at the hold's release just after the key", async () => {
-      await goKey(page, "seq.clear");                            // SEQ+G5
-      assert.strictEqual(await page.evaluate(() => held.size), 0, "no button left held");
-      await page.evaluate(() => __fm1.step(3));                  // the key (a step cleared), the hold not told yet
-      await sleep(60);
-      assert.strictEqual(await isOk(page), false);
-      await page.evaluate(() => __fm1.release("SEQ"));
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
+    await check("SEQ+G5: just after the hold's release counts, long after does not", async () => {
+      await goKey(page, "seq.clear");
+      await fm(page, () => __fm1.hold("SEQ"));
+      await fm(page, () => __fm1.release());
+      await sleep(30);
+      await page.evaluate(() => { layerLeft.SEQ = Date.now() - 10000; });
+      await fm(page, () => __fm1.step(3));
+      await notOk(page, "a step change 10 s after the hold counted");
+      await page.evaluate(() => { layerLeft.SEQ = Date.now(); });
+      await fm(page, () => __fm1.step(3));
+      await waitOk(page);
     });
-    await check("combo FX+F3 (punch-in) by the PUNCH push", async () => {
+    await check("FX+F3 (punch-in) by the PUNCH push", async () => {
       await goKey(page, "mix.punch");
-      await page.evaluate(() => __fm1.press("FX", { layer: "FX" }));
-      await page.evaluate(() => __fm1.punch(1 << 3));
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
-      await page.evaluate(() => __fm1.release("FX"));
+      await fm(page, () => __fm1.punch(1 << 3));
+      await notOk(page, "punch without the FX layer");
+      await fm(page, () => __fm1.hold("FX"));
+      await fm(page, () => __fm1.punch(1 << 3));
+      await waitOk(page);
+      await fm(page, () => __fm1.release());
     });
-    await check("combo LFO+KNOB 1 through the macro layer", async () => {
+    await check("LFO+KNOB 1 through the macro layer", async () => {
       await goKey(page, "mod.macros");
-      await page.evaluate(() => __fm1.press("LFO", { layer: "MACRO" }));
-      await page.evaluate(() => __fm1.param(0, 49, 10));
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
-      await page.evaluate(() => __fm1.release("LFO"));
+      await fm(page, () => __fm1.hold("MACRO"));
+      await fm(page, () => __fm1.param(0, 49, 10));
+      await waitOk(page);
+      await fm(page, () => __fm1.release());
     });
-    await check("REC by the button", async () => {
-      await goKey(page, "seq.steprec");
-      await page.evaluate(() => __fm1.press("REC", { layer: "REC" }));
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
+    await check("GLO+SELECT tempo: only the tempo counts", async () => {
+      await goKey(page, "mix.tempo");
+      await fm(page, () => __fm1.hold("GLO"));
+      await fm(page, () => __fm1.param(0, 20, 3));
+      await notOk(page, "a track parameter counted as the tempo");
+      await fm(page, () => __fm1.param(1, 0, 128));
+      await waitOk(page);
+      await fm(page, () => __fm1.release());
+    });
+    await check("PRESETS on SEQ opens PHRASES (its page has no name)", async () => {
+      await fm(page, () => __fm1.screen("SEQ", "STEP"));
+      await goKey(page, "seq.patterns");
+      await fm(page, () => __fm1.screen("SEQ", ""));
+      await waitOk(page);
+    });
+    await check("a step that can't be checked says so and does not complete", async () => {
+      await goKey(page, "panel.master");
+      assert.match(await page.textContent("#todo"), /확인 불가/);
+      assert.match(await page.textContent("#status"), /확인할 수 없어요/);
+      await fm(page, () => __fm1.param(0, 20, 9));
+      await notOk(page);
+    });
+    await check("an outdated step says what V10.8.82 has instead", async () => {
+      await goKey(page, "euclid.mutate");
+      assert.strictEqual(await page.isVisible("#note"), true);
+      assert.match(await page.textContent("#note"), /V10\.8\.82 기준/);
+    });
+    await check("bonus: it is the last chapter", async () => {
+      assert.deepStrictEqual(await page.evaluate(() => [DATA.chapters.at(-1).id, flat.at(-1).key]), ["controlla", "controlla.more"]);
+    });
+    await check("bonus: a DRUM-X track (by its engine), not just any track", async () => {
+      await fm(page, () => __fm1.reload(5, 0, 1));               // T2: VOICE
+      await goKey(page, "controlla.track");
+      await notOk(page, "VOICE taken as DRUM-X");
+      await fm(page, () => __fm1.reload(10, 0, 0));              // T1: DRUM-X
+      await waitOk(page);
+    });
+    await check("bonus: the tempo counts only near 94", async () => {
+      await goKey(page, "controlla.tempo");
+      await fm(page, () => __fm1.hold("GLO"));
+      await fm(page, () => __fm1.param(1, 0, 110));
+      await notOk(page, "110 BPM counted");
+      await fm(page, () => __fm1.param(1, 0, 94));
+      await waitOk(page);
+      await fm(page, () => __fm1.release());
+    });
+    await check("bonus: REC+F3 clears", async () => {
+      await goKey(page, "controlla.clear");
+      await fm(page, () => __fm1.hold("REC"));
+      await fm(page, () => __fm1.clear());
+      await waitOk(page);
+      await fm(page, () => __fm1.release());
+    });
+    await check("bonus: the kick read from the grid: a wrong lane says so, the right steps complete it", async () => {
+      await fm(page, () => __fm1.screen("SEQ", "STEP"));
+      await goKey(page, "controlla.kick");
+      await sleep(150);                                          // (the grid read: 16 STEP_GET)
+      await fm(page, () => __fm1.tap(0, 2));                     // CLAP on step 1: the lane not picked
+      await sleep(100);
+      assert.strictEqual(await isOk(page), false);
+      assert.match(await page.textContent("#status"), /CLAP이\(가\) 켜졌어요/);
+      await fm(page, () => __fm1.tap(0, 2));                     // (off again)
+      await fm(page, () => __fm1.tap(0, 0));
+      await fm(page, () => __fm1.tap(3, 0));                     // a kick too many: step 4
+      await fm(page, () => __fm1.tap(8, 0));
+      await sleep(150);
+      assert.strictEqual(await isOk(page), false, "an extra kick on step 4 passed");
+      assert.match(await page.textContent("#todo"), /스텝 4 빼기/);
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "6-bonus-kick.png") });
+      await fm(page, () => __fm1.tap(3, 0));
+      await waitOk(page);
+    });
+    await check("bonus: a lane step already on the grid is done at once, and waits", async () => {
+      await page.evaluate(() => { for (const i of [3, 6, 11, 14]) __fm1.tap(i, 6); __fm1.tap(0, 6); __fm1.tap(8, 6); });
+      await sleep(100);
+      await goKey(page, "controlla.rim");
+      await page.waitForFunction(() => run.ok && run.already, null, { timeout: 1500 });
+    });
+    await check("still only read-only commands, the grid's reads included", async () => {
+      const f = await page.evaluate(() => __fm1.sent.filter((a) => a[0] === 0xF0));
+      assert.ok(f.some((a) => a[4] === 6), "no STEP_GET sent");
+      for (const a of f) assert.ok([1, 5, 6, 22, 25, 27, 78].includes(a[4]), `sent command ${a[4]}`);
+      for (const a of f.filter((a) => a[4] === 6)) assert.strictEqual(a.length, 7, "STEP_GET takes the index alone");
+      for (const a of f.filter((a) => a[4] === 27)) assert.strictEqual(a.length, 6, "TRACK with an argument would select a track");
     });
     await check("the monitor names a parameter by DESC", async () => {
       await page.click("#mon summary");
-      await page.evaluate(() => __fm1.param(0, 20, 99));
+      await fm(page, () => __fm1.param(0, 20, 99));
       await page.waitForFunction(() => /CUT = 99/.test(document.getElementById("log").textContent), null, { timeout: 1500 });
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "4-monitor.png"), fullPage: true });
     });
@@ -248,7 +406,7 @@ const isOk = (page) => page.evaluate(() => run.ok);
     });
   });
 
-  console.log("an older JIANT FM: no button pushes, no screen mirror (WATCH 31)");
+  console.log("an older JIANT FM: no screen pushes, no screen mirror (WATCH 31)");
   await session(browser, { version: "JIANT V10.7.30", watchBits: 31, screen: false }, async (page) => {
     await page.click("#connect");
     await page.waitForFunction(() => /연결됨/.test(document.getElementById("pill").textContent));
@@ -262,17 +420,18 @@ const isOk = (page) => page.evaluate(() => run.ok);
       await goKey(page, "panel.buttons");
       assert.match(await page.textContent("#status"), /확인할 수 없어요/);
       assert.match(await page.textContent("#todo"), /확인 불가/);
+      assert.match(await page.textContent("#where"), /화면 정보를 보내지 않아요/);
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "5-old-firmware.png") });
     });
-    await check("knobs still work by CHANGED", async () => {
+    await check("knobs still work by CHANGED (the screen unknown)", async () => {
       await goKey(page, "panel.knobs");
       await page.evaluate(() => __fm1.param(0, 20, 50));
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
+      await waitOk(page);
     });
     await check("a combo whose hold can't be seen completes on its key", async () => {
       await goKey(page, "mix.tempo");                            // GLO+SELECT
       await page.evaluate(() => __fm1.param(1, 0, 125));
-      await page.waitForFunction(() => run.ok, null, { timeout: 1000 });
+      await waitOk(page);
     });
   });
 

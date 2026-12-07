@@ -92,5 +92,5 @@ const json = JSON.stringify(data).replace(/</g, "\\u003c");     // (no "</script
 const html = app.replace(MARK, () => json);
 mkdirSync(path.join(HERE, "dist"), { recursive: true });
 writeFileSync(path.join(HERE, "dist", "jiant-live-tutorial.html"), html);
-console.log(`dist/jiant-live-tutorial.html: ${out.length} chapters, ${nSteps} steps, ${qs.length} questions, ` +
+console.log(`dist/jiant-live-tutorial.html: ${out.length} chapters, ${nSteps} steps (+ the page's bonus chapter), ${qs.length} questions, ` +
   `${Object.keys(shots).length} screens, ${(html.length / 1024).toFixed(0)} KiB (${data.source})`);

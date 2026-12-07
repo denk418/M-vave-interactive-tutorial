@@ -3,7 +3,8 @@
      JIANT FM live tutorial: the JIANT manual's tutorial, checked on a real FM-1 over USB (Web MIDI).
      The steps, their English words and the reference screens are JIANT's (web/manual: tour.js, tour.en.js, shots/),
      GPL-3.0-only, Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant). The protocol: JIANT's web/EDITOR_PROTOCOL.md.
-     This page only reads the FM-1: INFO, WATCH, PING, DESC and SCREEN, never a command that changes it.
+     This page only reads the FM-1: INFO, DESC, STEP_GET, WATCH, PING, TRACK (the query, no argument) and SCREEN,
+     never a command that changes it. The last chapter (a Controlla-style beat) is this page's own.
      Build: node build.mjs (puts the tutorial's data in at the marker below). -->
 <html lang="ko">
 <head>
@@ -77,6 +78,21 @@ h1{font-size:26px;line-height:1.25;margin:8px 0 10px;letter-spacing:-.01em}
 .status{margin:12px 2px 0;min-height:48px;color:var(--dim);font-size:14.5px}
 .status.ok{color:var(--ok)}
 .status .seen{display:block;margin-top:3px;font:12.5px var(--mono);color:var(--faint)}
+.status .why{display:block;margin-top:6px;color:var(--warn);font-size:13.5px}
+.tip{margin:-6px 0 16px;padding:9px 13px;border-left:3px solid var(--blue);background:var(--panel2);border-radius:6px;color:#d9d5e1;font-size:14px;max-width:68ch}
+.tip.old{border-left-color:var(--warn)}
+.tip b{color:var(--warn);margin-right:4px}
+.where{display:grid;gap:5px;margin:0 0 12px;padding:11px 14px;border-radius:10px;background:#18202b;border:1px solid #2b3b52;font-size:14px}
+.where .row{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:baseline}
+.where .k{flex:none;width:92px;font-size:12.5px;color:var(--dim)}
+.where .row>span:last-child{flex:1;min-width:0}
+.where b{color:var(--blue);font:700 14px var(--mono)}
+.where b.cur{color:var(--text)}
+.where .any{color:var(--dim)}
+.where .how{color:#cfd8e6;font-size:13.5px}
+.where .mark{font-size:12.5px;flex:none!important}
+.where .mark.ok{color:var(--ok)}.where .mark.no{color:var(--warn)}
+.chip .loc{font:700 13px var(--mono);color:var(--blue);padding:4px 2px 4px 4px}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:16px;border-top:1px solid var(--line);flex-wrap:wrap}
 .auto{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:6px;cursor:pointer}
 .screens{position:sticky;top:76px;display:grid;gap:14px}
@@ -106,7 +122,7 @@ h1{font-size:26px;line-height:1.25;margin:8px 0 10px;letter-spacing:-.01em}
 footer{padding:4px 20px 28px;color:var(--faint);font-size:12px}
 footer a{color:var(--dim)}
 @media (max-width:1120px){.grid{grid-template-columns:220px minmax(0,1fr)}.screens{grid-column:1/-1;position:static;grid-template-columns:repeat(auto-fit,minmax(220px,300px))}}
-@media (max-width:760px){.grid{grid-template-columns:1fr;padding:12px;gap:12px}.stage{order:-2}.screens{order:-1}.nav .auto{order:3;flex-basis:100%}.side{position:static}.brand{font-size:14px}.stage{padding:18px}#chapters{grid-template-columns:1fr 1fr}.top{padding:10px 12px}h1{font-size:22px}}
+@media (max-width:760px){.grid{grid-template-columns:1fr;padding:12px;gap:12px}.stage{order:-2}.screens{order:-1}.nav .auto{order:3;flex-basis:100%}.side{position:static}.brand{font-size:14px}.stage{padding:18px}#chapters{grid-template-columns:1fr 1fr}.top{padding:10px 12px}h1{font-size:22px}.where .k{width:100%}}
 </style>
 </head>
 <body>
@@ -131,6 +147,8 @@ footer a{color:var(--dim)}
     <div class="crumb"><span id="crumb"></span><span id="count"></span></div>
     <h1 id="title"></h1>
     <p id="desc" class="desc"></p>
+    <p id="note" class="tip" hidden></p>
+    <div id="where" class="where" hidden></div>
     <div id="todo" class="todo"></div>
     <div id="status" class="status" aria-live="polite"></div>
     <div class="nav">
@@ -155,10 +173,11 @@ footer a{color:var(--dim)}
         <li>PC의 <b>Chrome</b>이나 <b>Edge</b>에서 이 파일을 여세요. 안드로이드 Chrome도 OTG 케이블로 돼요.</li>
         <li>FM-1을 USB <b>데이터</b> 케이블로 연결하고 <b>FM-1 연결</b>을 누르세요.</li>
         <li>브라우저가 MIDI 권한을 물으면 <b>허용</b>하세요. SysEx 권한이 있어야 FM-1과 대화할 수 있어요.</li>
-        <li>각 단계에서 FM-1을 직접 조작하면, 페이지가 USB로 보고 확인해요.</li>
+        <li>각 단계의 <b>이 단계의 화면</b>으로 FM-1을 옮긴 다음 조작하면, 페이지가 USB로 보고 확인해요. 단계와 설명은 JIANT V10.8.82 기준이에요.</li>
       </ol>
       <ul>
-        <li>버튼 인식에는 버튼 정보를 보내는 JIANT FM(V10.8.33 이상)이 필요해요. 이전 버전에서는 노브, 재생, 건반만 확인하고, 나머지는 <b>다음</b>으로 넘어가요.</li>
+        <li>JIANT FM(V10.8.33 이상)은 지금 화면(섹션, 페이지, 누르고 있는 버튼의 레이어)을 알려 줘요. 어느 버튼이나 노브를 만졌는지는 알려 주지 않아서, 단계마다 <b>정해진 화면</b>에서 일어난 변화로 확인해요. 그래서 노브 단계는 그 화면에서 KNOB 1–4 중 무엇을 돌려도 확인되고, SELECT·PRESETS·ALGORITHM은 세지 않아요.</li>
+        <li>MASTER, OCT, 스텝 커서처럼 USB로 알려 주지 않는 조작은 “확인 불가”로 표시돼요. 해 본 다음 <b>다음</b>을 누르세요.</li>
         <li>건반 인식은 MENU › CONTROL › MIDI OUT이 <b>KEYS</b>(기본값)나 <b>ALL</b>일 때 돼요.</li>
         <li>Windows에서는 다른 프로그램(DAW, JIANT Studio 등)이 FM-1의 MIDI 포트를 쓰고 있으면 연결이 안 될 수 있어요.</li>
         <li>이 페이지는 FM-1의 상태를 <b>읽기만</b> 해요. 설정이나 곡을 바꾸는 명령은 보내지 않아요.</li>
@@ -198,60 +217,234 @@ const cap = (t) => `<kbd class="cap${NOTE_RE.test(t) ? " note" : ""}">${esc(t.re
 const rich = (s) => esc(s).replace(/\[([^\]]+)\]/g, (m, t) => cap(t));
 // (the manual's own words talk about its drawing; on this page the FM-1 itself is the drawing)
 const OVERRIDE = {
-  "welcome.how": { t: "How it works", d: "At each step this page names what to do on your FM-1 and listens to it over USB: when it sees you did it, the step is done and the next one comes. Try it now: turn the [SELECT] knob. When a step says \"hold A and touch B\", keep A down while you touch B." },
+  "welcome.how": { t: "How it works", d: "At each step this page names what to do on your FM-1 and the screen to do it on, and listens to it over USB: when it sees you did it there, the step is done and the next one comes. Try it now: turn the [SELECT] knob. When a step says \"hold A and touch B\", keep A down while you touch B." },
 };
+/* (this page's own, not the manual's) the last chapter: a dancehall beat in the feel of Drake's "Controlla" (2016,
+   about 94 BPM, B♭ minor), built on the genre's 3+3+2 on T1's DRUM grid. Not the record's drums: its feel. */
+const bonus = (id, shot, t, d) => ({ id, key: "controlla." + id, do: "", targets: [], shot, t, d });
+DATA.chapters.push({ id: "controlla", t: "보너스: Controlla 비트", d: "DRUM-X 그리드로 Controlla 느낌의 댄스홀 비트를 직접 찍어 봐요.", steps: [
+  bonus("intro", "drumx", "보너스: Controlla 느낌 댄스홀 비트",
+    "마지막으로 비트를 하나 직접 찍어 봐요. Drake의 \"Controlla\"(2016)는 느긋한 댄스홀 곡이에요. 원곡은 약 94 BPM, B♭ minor예요. 여기서는 원곡의 드럼을 그대로 옮기지 않고, 같은 장르의 기본 리듬인 3+3+2로 그 느낌을 만들어요. 킥은 마디에 두 번 느긋하게, 림샷이 3+3+2를 치고, 클랩이 2박과 4박, 하이햇이 그 사이를 채워요."),
+  bonus("track", "home", "DRUM-X 트랙 고르기",
+    "[ALGORITHM]을 돌려 DRUM-X 트랙을 고르세요. 처음 상태라면 T1이 DRUM-X예요."),
+  bonus("tempo", "global", "템포 94",
+    "[GLO]를 누른 채로 [SELECT]를 돌려 템포를 94 근처(92–96)로 맞추세요. 원곡처럼 느긋한 속도예요."),
+  bonus("grid", "drum", "드럼 그리드 열기",
+    "[SEQ]를 누르세요. DRUM-X 트랙의 SEQ › STEP은 드럼 그리드예요. 흰 건반 16개([F3]부터 [G5]까지)가 스텝 1–16이고, 검은 건반 1–8이 소리(레인)를 골라요: [F#3] KICK, [G#3] SNARE, [A#3] CLAP, [C#4] HAT CL, [D#4] HAT OP, [F#4] TOM, [G#4] RIM, [A#4] BELL."),
+  bonus("clear", "drum", "빈 패턴에서 시작",
+    "[REC]를 누른 채로 [F3]을 누르면 이 트랙의 스텝이 모두 지워져요. 따로 묻지 않아요. 잘못 지웠으면 [GLO]를 누른 채로 [G4](UNDO)로 되돌려요."),
+  bonus("kick", "drum", "킥: 스텝 1, 9",
+    "[F#3]을 한 번 눌러 KICK 레인을 고르고, 흰 건반 [F3](스텝 1)과 [G4](스텝 9)를 누르세요. 마디에 두 번, 느긋하게 떨어지는 킥이에요. 잘못 누른 스텝은 그 건반을 한 번 더 누르면 빠져요."),
+  bonus("rim", "drum", "림샷: 3+3+2",
+    "[G#4]로 RIM 레인을 고르고 [F3] [B3] [E4] [G4] [C5] [F5]를 누르세요: 스텝 1, 4, 7, 9, 12, 15. 세 칸, 세 칸, 두 칸 간격이 반복돼요. 이게 댄스홀의 3+3+2예요."),
+  bonus("clap", "drum", "클랩: 2박과 4박",
+    "[A#3]로 CLAP 레인을 고르고 [C4](스텝 5)와 [D5](스텝 13)를 누르세요."),
+  bonus("hat", "drum", "하이햇: 사이사이",
+    "[C#4]로 HAT CL 레인을 고르고 [A3] [E4] [B4] [F5]를 누르세요: 스텝 3, 7, 11, 15. 박과 박 사이를 채워요."),
+  bonus("play", "drum", "들어 보기",
+    "[PLAY]를 누르세요. 느긋하게 튀는 댄스홀 그루브가 나와요. 돌아가는 동안에도 레인을 고르고 스텝을 더하거나 빼면 바로 바뀌어요. 킥을 스텝 7이나 15에 하나 더 넣어 보세요."),
+  bonus("more", "scl", "더 해 보기",
+    "베이스나 코드를 얹으려면 먼저 [SCL]에서 키를 원곡처럼 B♭ 마이너로 맞추세요(ROOT A#). 그다음 [ALGORITHM]으로 다른 트랙을 골라 연주하거나 스텝을 찍어요. 마음에 들면 SAVE › PART SLOTS에 파트로 저장해 두세요. 수고했어요!"),
+] });
 const flat = [];
 DATA.chapters.forEach((c, ci) => c.steps.forEach((s, si) => flat.push({ ...s, ...(OVERRIDE[s.key] || {}), ci, si })));
 
 /* ------------------------------------------------------------------------------- the FM-1's controls */
 const UI_SECTIONS = ["HOME", "EDIT", "SEQ", "FX", "GLO", "ENV", "LFO", "SCL", "ARP", "SAVE"];
 const UI_LAYERS = ["", "FX", "GLO", "SCL", "EDIT", "SEQ", "REC", "SAVE", "MACRO"];
-const UI_BUTTONS = ["FX", "SCL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"];
-const BUTTONS = new Set(UI_BUTTONS);
-const KNOBS = new Set(["MASTER", "SELECT", "PRESETS", "ALGORITHM", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"]);
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const norm = (s) => String(s).replace(/−/g, "-").trim().toUpperCase();
 const noteName = (n) => NAMES[n % 12] + (Math.floor(n / 12) - 1);
 const layerOf = (t) => (t === "LFO" ? "MACRO" : t);           // (LFO held: the macro layer)
+const verb = (t) => (NOTE_RE.test(t) ? "건반" : /KNOB|SELECT|PRESETS|ALGORITHM|MASTER/.test(t) ? "돌리기" : "누르기");
 
 /* what the device can tell, learned from WATCH's reply and from what it sends */
 const caps = { link: false, watch: false, perf: false, ui: false, notes: false, screen: false };
-function detectable(t, combo) {
-  t = norm(t);
-  if (BUTTONS.has(t)) return caps.ui || (t === "PLAY" && caps.perf);
-  if (KNOBS.has(t)) return caps.watch || caps.ui;
-  if (NOTE_RE.test(t)) return combo ? caps.watch || caps.ui : caps.notes || caps.watch;
-  return false;
+
+/* ----------------------------------------------------------------- where each step is done (V10.8.82) */
+/* The FM-1 tells its screen (push 43: the section, the page as the screen names it, the layer held), never which
+   button or knob was touched. So each step names the screen it is done on, and counts only what changes there:
+   a knob step wants a sound or step change on that page, not a page change (SELECT) nor a reload (PRESETS,
+   ALGORITHM). The pages: JIANT V10.8.82's chains (firmware/src/ui_lens.c). */
+const AT = {
+  HOME:     { sec: "HOME", label: "HOME", how: "[HOME] 누르기" },
+  ECO:      { sec: "HOME", pages: ["ECOSYSTEM", "BEING"], label: "HOME › ECOSYSTEM·BEING",
+              how: "[HOME] 누르기. 다른 HOME 페이지가 나오면 ECOSYSTEM이나 BEING이 나올 때까지 [HOME]을 더 눌러요 (LIFE, MACROS, VISUAL에서는 노브가 다른 일을 해요)" },
+  GEN:      { sec: "HOME", pages: ["GENERATOR 1", "GENERATOR 2", "GENERATOR 3", "GENERATOR 4"], label: "HOME › GENERATOR",
+              how: "GENERATOR 탭이 나올 때까지 [HOME]을 여러 번 눌러요" },
+  GEN2:     { sec: "HOME", pages: ["GENERATOR 2"], label: "HOME › GENERATOR 2", how: "GENERATOR 1에서 [SELECT]를 오른쪽으로 한 칸" },
+  ARRANGE:  { sec: "HOME", pages: ["ARRANGE"], label: "HOME › ARRANGE",
+              how: "[HOME]을 여러 번 눌러 SONG 탭(JAM)으로 간 다음 [SELECT]를 오른쪽으로 두 칸 (JAM › TAKE › ARRANGE)" },
+  MENU:     { pages: ["MENU"], label: "MENU", how: "[HOME]을 0.7초쯤 누르고 있기. 닫을 때도 [HOME]" },
+  EDIT:     { sec: "EDIT", label: "EDIT", how: "[EDIT] 누르기" },
+  FOCUS:    { sec: "EDIT", pages: ["FOCUS"], label: "EDIT › FOCUS", how: "FOCUS 탭이 나올 때까지 [EDIT]를 여러 번 눌러요" },
+  SEQ:      { sec: "SEQ", label: "SEQ", how: "[SEQ] 누르기" },
+  STEP:     { sec: "SEQ", pages: ["STEP"], label: "SEQ › STEP", how: "[SEQ] 누르기. 다른 페이지가 나오면 [SELECT]를 왼쪽 끝까지 돌려요" },
+  EUCLID:   { sec: "SEQ", pages: ["EUCLID"], label: "SEQ › EUCLID", how: "EUCL 탭이 나올 때까지 [SEQ]를 여러 번 눌러요 (또는 SEQ에서 [SELECT]로 EUCLID까지)" },
+  MODES:    { sec: "SEQ", pages: ["MODES", "MELODY"], label: "SEQ › MODES", how: "EUCLID에서 [SELECT]를 오른쪽으로 한 칸 (멜로디 트랙에서는 이름이 MELODY)" },
+  EUCL_ANY: { sec: "SEQ", pages: ["EUCLID", "MODES", "MELODY"], label: "SEQ › EUCLID", how: "EUCL 탭이 나올 때까지 [SEQ]를 여러 번 눌러요" },
+  FX:       { sec: "FX", label: "FX", how: "[FX] 누르기" },
+  MIXER:    { sec: "GLO", pages: ["MIXER"], label: "GLO › MIXER", how: "[GLO] 누르기. 다른 페이지가 나오면 MIXER가 나올 때까지 [GLO]를 더 눌러요" },
+  SYSTEM:   { sec: "GLO", pages: ["SYSTEM"], label: "GLO › SYSTEM", how: "[GLO]를 눌러 SETUP 탭(GLOBAL)으로 간 다음 [SELECT]를 오른쪽으로 한 칸" },
+  ENV:      { sec: "ENV", label: "ENV", how: "[ENV] 누르기" },
+  LFO:      { sec: "LFO", pages: ["LFO"], label: "LFO › LFO", how: "[LFO] 누르기. 다른 페이지가 나오면 LFO 탭이 나올 때까지 [LFO]를 더 눌러요" },
+  MOD:      { sec: "LFO", pages: ["MOD"], label: "LFO › MOD", how: "MOD 탭이 나올 때까지 [LFO]를 여러 번 눌러요" },
+  SCL:      { sec: "SCL", label: "SCL", how: "[SCL] 누르기" },
+  ARP:      { sec: "ARP", label: "ARP", how: "[ARP] 누르기" },
+  USER:     { sec: "SAVE", pages: ["USER"], label: "SAVE › USER", how: "음악을 멈추고, SOUND 탭(USER)이 나올 때까지 [SAVE]를 여러 번 눌러요" },
+  SLOTS:    { sec: "SAVE", pages: ["PART SLOTS"], label: "SAVE › PART SLOTS", how: "[SAVE]를 누르면 PROJECTS가 나와요. 거기서 [SELECT]를 왼쪽으로 한 칸" },
+  PROJECTS: { sec: "SAVE", pages: ["PROJECTS"], label: "SAVE › PROJECTS", how: "[SAVE] 누르기. 다른 페이지가 나오면 [SELECT]로 PROJECTS까지" },
+};
+function whereOk(w) {
+  if (!ui.known) return false;
+  if (w.pages ? !w.pages.includes(ui.page) : ui.page === "MENU") return false;
+  return !w.sec || ui.section === w.sec;
 }
-const SEEN_BY_KNOB = new Set(["param", "reload", "step", "mutate", "cc"]);
-/* does event ev show the control t was used? (combo: t is the key touched while another control is held) */
-function matches(t, ev, combo) {
-  t = norm(t);
-  if (ev.initial) return false;
-  if (BUTTONS.has(t)) {
-    if (ev.kind === "button") return ev.name === t && !ev.up;  // (a press; a release may end a hold of the step before)
-    if (t === "PLAY" && ev.kind === "transport") return true;
-    if (t === "REC" && ev.kind === "ui") return ev.layer === "REC" && ev.prevLayer !== "REC";
-    return false;
-  }
-  if (KNOBS.has(t)) return SEEN_BY_KNOB.has(ev.kind) || (ev.kind === "ui" && !ev.byButton);
-  const m = NOTE_RE.exec(t);
-  if (m) {
-    const pc = (PC[m[1]] + (m[2] ? 1 : 0)) % 12;
-    if (ev.kind === "note") return ev.note % 12 === pc;        // (any octave: OCT moves the keys)
-    if (combo) return ["param", "reload", "step", "punch", "mutate", "transport"].includes(ev.kind) || (ev.kind === "ui" && !ev.byButton);
-    return ev.kind === "step";                                 // (step recording writes the key into a step)
-  }
-  return false;
+/* HOME's ECOSYSTEM and BEING: KNOB k sets the selected track's engine's knob[k] (V10.8.82 eng_*.c .knob, by the engine's
+   number as RELOAD and TRACK tell it; P_ATK 1, P_REL 4, P_E0..P_E7 115..122): so there a CHANGED tells which knob */
+const HOME_KNOBS = [[119, 120, 1, 4], [119, 120, 121, 4], [117, 118, 119, 4], [116, 117, 118, 4], [115, 116, 117, 118],
+  [115, 119, 120, 117], [115, 116, 117, 118], [115, 119, 121, 122], [115, 116, 117, 118], [115, 116, 117, 118],
+  [115, 116, 117, 118], [115, 117, 120, 122], [117, 118, 119, 122], [115, 118, 120, 121], [116, 119, 120, 118], [115, 116, 117, 118]];
+/* the KNOB (1..4) a parameter change on HOME was, 0 if none of them, null if it can't be told */
+function homeKnobOf(e) {
+  const t = HOME_KNOBS[dev.engine];
+  if (!t || !caps.ui || e.kind !== "param" || e.scope || e.track != null) return null;
+  return t.indexOf(e.id) + 1;
 }
-function verb(t) {
-  t = norm(t);
-  if (BUTTONS.has(t)) return "누르기";
-  if (KNOBS.has(t)) return "돌리기";
-  if (NOTE_RE.test(t)) return "건반";
-  return "";
-}
+const here = () => (ui.page === "MENU" ? "MENU" : `${ui.section} › ${ui.page || "—"}`) + (ui.layer ? ` · ${ui.layer} 누르는 중` : "");
+
+/* what shows a control was used (ev: an event from the FM-1; ui events carry the screen before them, ev.prev) */
+const T = {
+  page: (ev) => ev.kind === "ui" && !!ev.prev.page && !!ev.page && ev.page !== ev.prev.page && ev.section === ev.prev.section &&
+                ev.page !== "MENU" && ev.prev.page !== "MENU",                                  // (SELECT, or the button again)
+  knob: (ev) => ev.kind === "param" || ev.kind === "step" || ev.kind === "mutate",              // (a value, not a page nor a reload)
+  homeKnob: (k) => (ev) => { const n = homeKnobOf(ev); return n == null ? ev.kind === "param" : n === k; },
+  step: (ev) => ev.kind === "step",
+  track: (ev) => ev.kind === "reload" && ev.trackChanged !== false,                              // (ALGORITHM: another track)
+  preset: (ev) => ev.kind === "reload" && ev.trackChanged !== true,                              // (PRESETS: this track's sound)
+  phrases: (ev) => ev.kind === "ui" && ev.section === "SEQ" && (ev.page === "" || ev.page === "PHRASES") && ev.prev.page !== ev.page,
+  sound: (ev) => (ev.kind === "param" && !ev.scope) || ev.kind === "reload",
+  change: (ev) => ["param", "reload", "step", "punch", "mutate"].includes(ev.kind),
+  mute: (ev) => ev.kind === "param" && !ev.scope,
+  tempo: (ev) => ev.kind === "param" && ev.scope === 1 && ev.id === 0,                          // (G_BPM)
+  tempoIn: (lo, hi) => (ev) => T.tempo(ev) && ev.v >= lo && ev.v <= hi,                          // (G_BPM: whole BPM, 40..240)
+  play: (ev) => ev.kind === "transport",
+  start: (ev) => ev.kind === "transport" && ev.playing === 1,
+  punch: (ev) => ev.kind === "punch" && ev.bits !== 0,
+  note: (t) => { const m = NOTE_RE.exec(t), pc = (PC[m[1]] + (m[2] ? 1 : 0)) % 12; return (ev) => ev.kind === "note" && ev.note % 12 === pc; },
+};
+/* a step's chips, in order: be on the screen (at), hold a button (hold: its layer shows), then what is done */
+const ev = (t, word, need, test, more) => ({ kind: "ev", t, word, need, test, ...more });
+const knob = (t, test = T.knob) => ev(t, "돌리기", "watch", test, { knob: true });
+const homeKnob = (k) => ev(`KNOB ${k}`, "돌리기", "watch", T.homeKnob(k), { knob: true, homeK: k });
+const sel = () => ev("SELECT", "돌리기", "ui", T.page);
+const key = (t) => ev(t, "건반", "notes", T.note(t));
+const hold = (t) => ({ kind: "hold", t, layer: layerOf(t), word: "누른 채로" });
+const man = (t, word) => ({ kind: "manual", t, word });
+const state = (t, word, need, test) => ({ kind: "state", t, word, need, test });     // (what the FM-1 is, not what was done)
+/* the DRUM grid's lanes (EDITOR_PROTOCOL.md v5: bit l of a step's hits) and the black key that picks each (1..8) */
+const LANES = ["KICK", "SNARE", "CLAP", "HAT CL", "HAT OP", "TOM", "RIM", "BELL"];
+const LANE_KEYS = ["F#3", "G#3", "A#3", "C#4", "D#4", "F#4", "G#4", "A#4"];
+const lane = (l, steps) => ({ kind: "lane", lane: l, t: LANES[l], steps: steps.map((n) => n - 1), word: "스텝 " + steps.join("·") });
+const OLD = (s) => ({ old: true, text: s });
+const KNOB_NOTE = "이 페이지의 노브는 모두 스텝을 바꿔서 KNOB 1–4를 구분할 수 없어요. 이 화면에서 아무 노브나 돌리면 확인돼요. SELECT, PRESETS, ALGORITHM은 세지 않아요.";
+const HOME_NOTE = "HOME의 ECOSYSTEM·BEING에서는 노브마다 바꾸는 파라미터가 달라서 어느 노브인지 구분해요. SELECT, PRESETS, ALGORITHM은 세지 않아요.";
+const SYS2 = OLD("V10.8.82에는 GLO › SYSTEM 2가 없어요. MENU › SYSTEM에서 바꿔요.");
+const RULES = {
+  "welcome.how":     { chips: [sel()] },
+  "welcome.emu":     { note: "이 페이지는 실제 FM-1과 함께 써요. 에뮬레이터는 JIANT 매뉴얼 페이지에 있어요." },
+  "panel.master":    { chips: [man("MASTER", "돌리기")], note: "MASTER는 아날로그 볼륨 노브라서 USB로 알려 주지 않아요. 돌려 본 다음 다음을 누르세요." },
+  "panel.algorithm": { chips: [ev("ALGORITHM", "돌리기", "watch", T.track)] },
+  "panel.presets":   { chips: [ev("PRESETS", "돌리기", "watch", T.preset)] },
+  "panel.select":    { chips: [sel()] },
+  "panel.knobs":     { at: AT.ECO, chips: [homeKnob(1)], note: HOME_NOTE },
+  "panel.buttons":   { at: AT.SEQ, go: "SEQ" },
+  "panel.keys":      { chips: [key("C4")] },
+  "panel.oct":       { chips: [man("OCT+", "누르기")], note: "옥타브는 USB로 알려 주지 않아요. 누른 다음 건반을 쳐 보면 한 옥타브 높게 나와요." },
+  "sound.home":      { at: AT.HOME, go: "HOME" },
+  "sound.track":     { chips: [ev("ALGORITHM", "돌리기", "watch", T.track)] },
+  "sound.browse":    { chips: [ev("PRESETS", "돌리기", "watch", T.preset)] },
+  "sound.play":      { chips: [key("E4")] },
+  "sound.shape":     { at: AT.ECO, chips: [homeKnob(2)], note: HOME_NOTE },
+  "sound.dice":      { chips: [hold("EDIT"), ev("SELECT", "돌리기", "watch", T.sound)] },
+  "sound.keep":      { chips: [man("OCT+", "누르기")], note: "OK와 CANCEL은 USB로 구분할 수 없어요. 골라 본 다음 다음을 누르세요." },
+  "sound.jump":      { chips: [hold("EDIT"), ev("PRESETS", "돌리기", "watch", T.preset)] },
+  "nav.rule1":       { chips: [sel()] },
+  "nav.rule2":       { at: AT.FX, go: "FX", chips: [ev("FX", "한 번 더", "ui", T.page)] },
+  "nav.rule3":       { chips: [ev("PRESETS", "돌리기", "watch", T.preset)] },
+  "nav.rule4":       { chips: [man("KNOB 1", "돌리기")], note: "KNOB 1로 고르는 것(스텝 커서, 슬롯 등)은 FM-1 화면 안에서만 바뀌어서 USB로 알려 주지 않아요." },
+  "nav.rule5":       { chips: [hold("GLO")] },
+  "nav.rule6":       { note: "이 페이지의 'FM-1 지금' 줄에도 FM-1이 알려 주는 섹션과 페이지가 보여요." },
+  "nav.menu":        { at: AT.MENU, go: ["HOME", "길게 누르기"] },
+  "gen.open":        { at: AT.GEN, go: ["HOME", "여러 번 눌러 GENERATOR로"] },
+  "gen.make":        { at: AT.GEN, chips: [ev("OCT+", "누르기", "watch", T.change)] },
+  "gen.play":        { chips: [ev("PLAY", "누르기", "perf", T.play)] },
+  "gen.again":       { at: AT.GEN, chips: [ev("OCT+", "누르기", "watch", T.change)] },
+  "gen.parts":       { at: AT.GEN2, go: ["SELECT", "돌려서 GENERATOR 2로"] },
+  "gen.undo":        { chips: [hold("GLO"), ev("G4", "건반", "watch", T.change)] },
+  "edit.engines":    { at: AT.EDIT, go: "EDIT" },
+  "edit.pages":      { at: AT.EDIT, chips: [sel()] },
+  "edit.focus":      { at: AT.FOCUS, go: ["EDIT", "여러 번 눌러 FOCUS로"] },
+  "edit.init":       { chips: [hold("EDIT"), ev("F3", "건반 → OCT+", "watch", T.sound, { after: 30000 })],
+                       note: "INIT은 먼저 물어봐요. [OCT+]로 확인해서 소리가 바뀌면 확인돼요." },
+  "edit.store":      { at: AT.USER, go: ["SAVE", "여러 번 눌러 USER로"],
+                       note: OLD("V10.8.82에서는 SAVE › SOUND 탭의 USER 페이지예요. 슬롯 고르기와 저장은 USB로 알려 주지 않아서, 이 화면에 오면 확인돼요.") },
+  "seq.roll":        { at: AT.STEP, go: "SEQ" },
+  "seq.steprec":     { at: AT.STEP, chips: [man("REC", "누르기")], note: "스텝 녹음 상태는 USB로 알려 주지 않아요. 다음 단계에서 건반이 스텝에 써지면 확인돼요." },
+  "seq.write":       { at: AT.STEP, chips: [ev("C4", "건반 (스텝에 써지면)", "watch", T.step)] },
+  "seq.length":      { at: AT.STEP, chips: [knob("KNOB 3", T.step)], note: KNOB_NOTE },
+  "seq.clear":       { chips: [hold("SEQ"), ev("G5", "건반", "watch", T.step)] },
+  "seq.live":        { chips: [ev("REC", "누르기", "perf", T.start)], note: "음악이 이미 돌고 있으면 녹음 대기는 USB로 알려 주지 않아요. 그럴 땐 해 본 다음 다음을 누르세요." },
+  "seq.lock":        { at: AT.STEP, chips: [knob("KNOB 2", T.step)], note: "스텝을 누르고 있는지는 USB로 알 수 없어요. STEP 화면에서 노브로 스텝 값이 바뀌면 확인돼요." },
+  "seq.patterns":    { at: AT.SEQ, chips: [ev("PRESETS", "돌리기", "ui", T.phrases)] },
+  "seq.tools":       { chips: [hold("SEQ")] },
+  "euclid.go":       { at: AT.EUCLID, go: ["SEQ", "여러 번 눌러 EUCLID로"] },
+  "euclid.density":  { at: AT.EUCLID, chips: [knob("KNOB 1")], note: "DRUM-X 트랙(T1)에서 해 보세요. EUCLID의 노브는 모두 패턴을 바꿔서 KNOB 1–4를 구분할 수 없어요. 이 화면에서 아무 노브나 돌리면 확인돼요." },
+  "euclid.lane":     { at: AT.EUCLID, chips: [knob("KNOB 4")], note: "LANE만 바꾸면 패턴이 그대로라서 신호가 없을 수 있어요. 그러면 다음을 누르세요." },
+  "euclid.modes":    { at: AT.MODES, go: ["SELECT", "돌려서 MODES로"] },
+  "euclid.vary":     { at: AT.EUCL_ANY, chips: [ev("OCT+", "누르기", "watch", T.step)] },
+  "euclid.mutate":   { note: OLD("MUTATE 페이지는 V10.8.37에서 없어졌어요. EVERY는 이제 EUCLID 페이지의 태그예요. 읽고 넘어가세요.") },
+  "euclid.melodic":  { at: AT.SCL, go: "SCL" },
+  "mix.glo":         { at: AT.MIXER, go: "GLO", note: OLD("V10.8.82의 GLO 페이지는 MIXER, SENDS, GLOBAL, SYSTEM, KEY SPLIT이에요. COMPS와 LIVE는 없어졌어요.") },
+  "mix.mutes":       { chips: [hold("GLO"), ev("F#3", "건반", "watch", T.mute)] },
+  "mix.solo":        { chips: [hold("GLO"), man("F3", "건반")], note: "솔로는 누르고 있는 동안만 걸려서 USB로 알려 주지 않아요." },
+  "mix.tempo":       { chips: [hold("GLO"), ev("SELECT", "돌리기", "watch", T.tempo)] },
+  "mix.fx":          { at: AT.FX, go: "FX" },
+  "mix.punch":       { chips: [hold("FX"), ev("F3", "건반", "perf", T.punch)] },
+  "mix.mano":        { note: OLD("GLO의 LIVE 탭(MANO, RIELES)은 V10.8.3에서 없어졌어요. 시퀀스를 라이브로 다루는 건 HOME › JAM이에요. 읽고 넘어가세요.") },
+  "mod.env":         { at: AT.ENV, go: "ENV", note: OLD("V10.8.82에는 STAGE 페이지가 없어요(V10.8.35에서 없어짐). ENV, ENV DEST, ENV 2 페이지예요.") },
+  "mod.lfo":         { at: AT.LFO, go: "LFO" },
+  "mod.matrix":      { at: AT.MOD, go: ["LFO", "여러 번 눌러 MOD로"] },
+  "mod.macros":      { chips: [hold("LFO"), ev("KNOB 1", "돌리기", "watch", T.knob)], note: "매크로가 아무 데도 연결되지 않았으면 신호가 없을 수 있어요. 그러면 다음을 누르세요." },
+  "mod.scale":       { at: AT.SCL, go: "SCL" },
+  "mod.arp":         { at: AT.ARP, go: "ARP" },
+  "song.idea":       { note: OLD("V10.8.82에서는 파트 A–D를 SAVE › PART SLOTS에 저장하고 HOME › ARRANGE에서 이어 붙여요. 프로젝트는 6개예요.") },
+  "song.sections":   { at: AT.SLOTS, go: ["SAVE", "눌러서 PART SLOTS로"], note: OLD("TIMELINE과 SECTIONS는 없어졌어요. 같은 일을 SAVE › PROJECT 탭의 PART SLOTS 페이지에서 해요.") },
+  "song.storea":     { at: AT.SLOTS, chips: [man("OCT+", "누르기")], note: "저장은 USB로 알려 주지 않아요. 화면에 SAVED가 나오면 다음을 누르세요." },
+  "song.storeb":     { at: AT.SLOTS, chips: [man("KNOB 1", "돌리기")], note: "슬롯 고르기와 저장은 USB로 알려 주지 않아요. 해 본 다음 다음을 누르세요." },
+  "song.arrange":    { at: AT.ARRANGE, go: ["HOME", "눌러서 ARRANGE로"], note: OLD("ARRANGE는 HOME의 SONG 탭(JAM, TAKE, ARRANGE)에 있어요.") },
+  "song.timeline":   { note: OLD("TIMELINE은 없어졌어요. 곡의 줄은 HOME › ARRANGE에서 봐요. 읽고 넘어가세요.") },
+  "song.live":       { chips: [hold("SAVE"), ev("F3", "건반", "watch", T.change)], note: "저장한 파트가 없으면 바뀌는 것이 없어서 확인되지 않아요." },
+  "song.projects":   { at: AT.PROJECTS, go: "SAVE" },
+  "connect.menu":    { at: AT.MENU, go: ["HOME", "길게 누르기"] },
+  "connect.tracks":  { at: AT.SYSTEM, go: ["GLO", "눌러서 SYSTEM으로"] },
+  "connect.usb":     { note: SYS2 },
+  "connect.bt":      { note: SYS2 },
+  "next.search":     { note: "레퍼런스와 검색은 JIANT 매뉴얼 페이지에 있어요. 이 파일에는 없어요." },
+  "controlla.intro": { note: "이 챕터는 JIANT 매뉴얼이 아니라 이 페이지가 덧붙인 거예요. 원곡의 드럼을 옮긴 게 아니라 같은 장르의 리듬으로 만든 비트예요." },
+  "controlla.track": { chips: [state("ALGORITHM", "돌려서 DRUM-X 트랙으로", "watch", () => dev.engine === 10)] },
+  "controlla.tempo": { chips: [hold("GLO"), ev("SELECT", "돌려서 92–96", "watch", T.tempoIn(92, 96))] },
+  "controlla.grid":  { at: AT.STEP, go: "SEQ", chips: [state("DRUM-X", "트랙", "watch", () => dev.engine === 10)] },
+  "controlla.clear": { chips: [hold("REC"), ev("F3", "건반", "watch", (e) => e.kind === "step" || e.kind === "reload")] },
+  "controlla.kick":  { at: AT.STEP, chips: [lane(0, [1, 9])], note: "이 단계부터는 FM-1의 스텝을 직접 읽어서, 맞는 스텝에 맞는 소리가 켜졌는지 확인해요." },
+  "controlla.rim":   { at: AT.STEP, chips: [lane(6, [1, 4, 7, 9, 12, 15])] },
+  "controlla.clap":  { at: AT.STEP, chips: [lane(2, [5, 13])] },
+  "controlla.hat":   { at: AT.STEP, chips: [lane(3, [3, 7, 11, 15])] },
+  "controlla.play":  { chips: [ev("PLAY", "누르기", "perf", T.play)] },
+};
+/* (a step this table does not know, from a newer manual: its controls, told but not checked) */
+const ruleOf = (s) => RULES[s.key] || { chips: s.targets.map((t) => man(norm(t), verb(norm(t)))) };
 
 /* ------------------------------------------------------------------------------- where you are */
 const store = {
@@ -266,11 +459,14 @@ let run = null;
 function show(i) {
   pos = Math.max(0, Math.min(flat.length - 1, i));
   store.set("pos", pos);
-  const s = flat[pos], c = DATA.chapters[s.ci];
+  const s = flat[pos], c = DATA.chapters[s.ci], r = ruleOf(s);
   $("crumb").innerHTML = `<b>${esc(c.t)}</b> · ${s.si + 1} / ${c.steps.length}`;
   $("count").textContent = `전체 ${pos + 1} / ${flat.length}`;
   $("title").textContent = s.t;
   $("desc").innerHTML = rich(s.d);
+  const note = typeof r.note === "string" ? { text: r.note } : r.note;
+  $("note").hidden = !note;
+  if (note) { $("note").className = "tip" + (note.old ? " old" : ""); $("note").innerHTML = (note.old ? "<b>V10.8.82 기준</b> " : "") + rich(note.text); }
   const shot = DATA.shots[s.shot];
   $("reffig").hidden = !shot;
   if (shot) $("ref").src = shot;
@@ -312,76 +508,194 @@ $("questions").replaceChildren(...DATA.questions.map((q) => {
 }));
 
 /* ------------------------------------------------------------------------- a step, watched on the FM-1 */
+const HOLD_GRACE = 3000;      // ms: a key just after its button was let go still counts as held
 function startRun(s) {
   if (run) clearTimeout(run.advance);
-  const targets = s.targets.map(norm);
-  run = { key: s.key, targets, combo: targets.length > 1, got: targets.map(() => false), at: Date.now(), ok: false,
-          bAt: 0, aAt: 0, advance: 0, last: null, misses: 0 };
+  const r = ruleOf(s);
+  const chips = (r.at ? [{ kind: "at", w: r.at, go: r.go ? [].concat(r.go) : null }] : []).concat(r.chips || []).map((c) => ({ ...c, done: false, ts: 0 }));
+  run = { key: s.key, rule: r, chips, isGo: chips.length > 0 && chips.every((c) => c.kind === "at" || c.kind === "state"),
+          lanes: chips.some((c) => c.kind === "lane"), at: Date.now(), ok: false, already: false, advance: 0, last: null, why: "" };
+  syncChips(Date.now(), false);
+  if (run.isGo && complete()) return finishRun(true);
+  renderWhere(); renderTodo(); renderStatus();
+  if (run.lanes) readGrid();
+}
+/* ----------------------------------------------- the DRUM grid as it is: STEP_GET (6, read only) of steps 1..16 */
+const hits = new Map();                     // step index -> its lanes' hits (bit l = lane l), the selected track's
+let gridGen = 0;
+function readGrid() {
+  if (!dev.link || !caps.watch) return;
+  hits.clear();
+  const g = ++gridGen;
+  for (let i = 0; i < 16; i++) readStep(i, g, true);
+}
+function readStep(i, g = gridGen, quiet = false) {
+  if (!dev.link) return;
+  dev.link.request(C.STEP_GET, [i], 800).then((a) => {
+    if (g !== gridGen || a[0] !== i) return;
+    const was = hits.get(i), h = a.length > 11 ? (a[9] | 0) | ((a[11] & 1) << 7) : 0;
+    hits.set(i, h);
+    laneCheck(i, quiet ? null : was == null ? 0 : was);
+  }).catch(() => {});
+}
+/* the lane chips from what the grid holds; was: step i's hits before a change on the FM-1 (to tell a wrong lane) */
+function laneCheck(i, was) {
+  if (!run || run.ok || !run.lanes) return;
+  let why = "";
+  for (const c of run.chips) {
+    if (c.kind !== "lane") continue;
+    const on = (k) => ((hits.get(k) | 0) >> c.lane) & 1;
+    c.have = c.steps.filter(on).length;
+    c.extra = [...hits.keys()].filter((k) => k < 16 && on(k) && !c.steps.includes(k)).sort((x, y) => x - y);
+    c.read = c.steps.every((k) => hits.has(k));
+    c.done = c.read && c.have === c.steps.length && !c.extra.length;
+    if (c.extra.length) why = `스텝 ${c.extra.map((k) => k + 1).join(", ")}에도 ${c.t}이(가) 있어요. 그 흰 건반을 한 번 더 누르면 빠져요.`;
+    if (was != null) {
+      const added = (hits.get(i) | 0) & ~was & ~(1 << c.lane);
+      if (added) { const l = Math.log2(added & -added); why = `스텝 ${i + 1}에 ${LANES[l]}이(가) 켜졌어요. 먼저 검은 건반 ${LANE_KEYS[c.lane]}로 ${c.t} 레인을 고르세요.`; }
+    }
+  }
+  run.why = why;
+  if (complete()) return finishRun(was == null);
   renderTodo(); renderStatus();
 }
-/* the hold of a combo is shown by the button's own press, by the layer it opens, or by the button still held */
-function holdShown(a) {
-  if (!detectable(a, false)) return true;
-  if (held.has(a)) return true;
-  if (ui.layer && ui.layer === layerOf(a)) return true;
-  return run.got[0] && Date.now() - run.aAt < 6000;
+/* can chip c ever be told on this FM-1? */
+function detectable(c) {
+  if (!caps.link) return false;
+  if (c.kind === "at" || c.kind === "hold") return caps.ui;
+  if (c.kind === "ev" || c.kind === "state") return !!caps[c.need];
+  if (c.kind === "lane") return caps.watch;
+  return false;
 }
-function onStepEvent(ev) {
-  if (!run || run.ok || ev.initial) return false;
-  const T = run.targets;
-  if (!T.length) return false;
-  let hit = false;
-  if (run.combo) {
-    const [a, b] = T, now = Date.now();
-    const isHold = (ev.kind === "button" && ev.name === a) || (ev.kind === "ui" && ev.layer && ev.layer === layerOf(a) && ev.prevLayer !== ev.layer);
-    if (isHold) {
-      hit = true;
-      if (ev.kind === "button" && ev.up) {                      // (a hold told only at its release, just after the key: the combo)
-        if (run.bAt && now - run.bAt < 6000) return finishRun(), true;
-      } else { run.got[0] = true; run.aAt = now; }
-    } else if (matches(b, ev, true)) {
-      hit = true;
-      if (holdShown(a)) return finishRun(), true;               // (the key while the hold is down)
-      run.bAt = now;                                            // (else not yet: the hold may still be told at its release)
+/* the screen's chips follow the FM-1: at while it is on that screen, hold once its layer showed in this step */
+function syncChips(now, live) {
+  let moved = false;
+  for (const c of run.chips) {
+    if (c.kind === "at") { const on = whereOk(c.w); if (on) c.ts = now; if (on && !c.done && live) moved = true; c.done = on; }
+    else if (c.kind === "hold" && ui.layer === c.layer) { if (!c.done && live) moved = true; c.done = true; c.ts = now; }
+    else if (c.kind === "state") { const on = !!c.test(); if (on && !c.done && live) moved = true; c.done = on; }
+  }
+  return moved;
+}
+/* what stops chip i from counting now: the wrong screen, its button not held, a layer open, a chip before it */
+function blocker(i, now) {
+  const c = run.chips[i];
+  for (let j = 0; j < i; j++) {
+    const b = run.chips[j];
+    if (b.kind === "at" && caps.ui && !whereOk(b.w)) return { at: b.w };      // (the FM-1 sends a page before the changes on it)
+    if (b.kind === "hold" && caps.ui && ui.layer !== b.layer && !(b.done && now - (layerLeft[b.layer] || 0) <= (c.after || HOLD_GRACE))) return { hold: b.t };
+    if (b.kind === "ev" && !b.done) return { before: b.t };
+  }
+  if (c.knob && caps.ui && ui.layer) return { layer: ui.layer };
+  return null;
+}
+/* all told? (the screen and the holds count where the FM-1 tells them; a control it can't tell: never) */
+function complete() {
+  let n = 0;
+  for (const c of run.chips) {
+    if (c.kind === "manual" || ((c.kind === "ev" || c.kind === "state" || c.kind === "lane") && !detectable(c))) return false;
+    if ((c.kind === "at" || c.kind === "hold") && !caps.ui) continue;
+    if (c.kind === "at" ? !whereOk(c.w) : !c.done) return false;
+    n++;
+  }
+  return n > 0 && caps.link;
+}
+function onStepEvent(e) {
+  if (!run || run.ok) return false;
+  const now = e.t;
+  let hit = syncChips(now, !e.initial);
+  if (!e.initial) {
+    const i = run.chips.findIndex((c) => c.kind === "ev" && !c.done && c.test(e));
+    if (i >= 0) {
+      const b = blocker(i, now), c = run.chips[i];
+      if (!b) { c.done = true; c.ts = now; hit = true; }
+      else run.why = b.at ? `${describe(e)}: FM-1이 ${here()} 화면이라 세지 않았어요. 먼저 ${b.at.label}(으)로 가세요.`
+        : b.hold != null ? `${describe(e)}: ${run.chips.find((x) => x.kind === "hold").t}을(를) 누른 채로가 아니라서 세지 않았어요.`
+        : b.layer ? `${describe(e)}: ${b.layer}을(를) 누르고 있는 중이라 세지 않았어요. 버튼에서 손을 떼고 노브만 돌려 보세요.`
+        : "";
+    } else {
+      const want = run.chips.find((c) => c.kind === "ev" && !c.done), n = want && want.homeK ? homeKnobOf(e) : null;
+      if (n && whereOk(AT.ECO)) run.why = `KNOB ${n}을(를) 돌렸어요. 이 단계는 KNOB ${want.homeK}이에요.`;
+      else if (want && want.knob && e.kind === "ui" && T.page(e)) run.why = `${e.page}: SELECT로 페이지만 바뀌었어요. 이 단계는 KNOB 1–4로 값을 바꿔야 해요.`;
+      else if (want && want.knob && e.kind === "reload") run.why = "PRESETS나 ALGORITHM으로 소리·트랙만 바뀌었어요. 이 단계는 KNOB 1–4로 값을 바꿔야 해요.";
     }
-  } else if (matches(T[0], ev, false)) { run.got[0] = true; return finishRun(), true; }
-  if (!hit) { run.last = ev; run.misses++; }
+  }
+  if (hit) run.why = "";
+  else if (!e.initial) run.last = e;
+  if (complete()) { finishRun(e.initial && run.isGo); return hit || e.initial; }
   renderTodo(); renderStatus();
   return hit;
 }
-function finishRun() {
-  run.ok = true; run.got = run.got.map(() => true);
+function finishRun(already) {
+  run.ok = true; run.already = !!already;
+  for (const c of run.chips) c.done = true;
   markDone(run.key);
-  renderTodo(); renderStatus(); renderNav();
-  if ($("auto").checked && pos < flat.length - 1) {
+  renderWhere(); renderTodo(); renderStatus(); renderNav();
+  if (!already && $("auto").checked && pos < flat.length - 1) {
     const at = pos;
     run.advance = setTimeout(() => { if (pos === at) show(pos + 1); }, 1700);
   }
 }
+function renderWhere() {
+  const box = $("where"), r = run.rule, now = ui.known && caps.ui;
+  const rows = [];
+  if (r.at) {
+    const ok = run.ok || whereOk(r.at);
+    const mark = !caps.link || !caps.ui ? "" : ok ? `<span class="mark ok">✓ 지금 여기예요</span>` : `<span class="mark no">아직 아니에요</span>`;
+    rows.push(`<div class="row"><span class="k">이 단계의 화면</span><b>${esc(r.at.label)}</b>${mark}</div>`);
+    rows.push(`<div class="row how"><span class="k">가는 법</span><span>${rich(r.at.how)}</span></div>`);
+  } else if (run.chips.some((c) => c.kind !== "manual")) {
+    rows.push(`<div class="row"><span class="k">이 단계의 화면</span><span class="any">아무 화면에서나 돼요</span></div>`);
+  }
+  if (caps.link) rows.push(`<div class="row"><span class="k">FM-1 지금</span>${now ? `<b class="cur">${esc(here())}</b>` : caps.ui ? `<span class="any">기다리는 중…</span>` : `<span class="any">이 펌웨어는 화면 정보를 보내지 않아요 (V10.8.33 이상 필요)</span>`}</div>`);
+  box.hidden = !rows.length;
+  box.innerHTML = rows.join("");
+}
 function renderTodo() {
-  const box = $("todo"), T = run.targets;
-  if (!T.length) { box.innerHTML = `<span class="lbl">읽기 단계예요. 조작할 것은 없어요.</span>`; return; }
-  const chip = (t, k, combo) => {
-    const st = run.got[k] ? "done" : !caps.link ? "" : !detectable(t, combo && k > 0) ? "na" : (k === 0 || run.got[0] || !detectable(T[0], false)) ? "wait" : "";
-    const word = run.got[k] ? "✓" : (combo && k === 0 ? "누른 채로" : verb(t)) + (st === "na" ? " · 확인 불가" : "");
-    return `<span class="chip ${st}">${cap(t)}<em>${word}</em></span>`;
-  };
-  box.innerHTML = `<span class="lbl">FM-1에서:</span>` + (run.combo ? chip(T[0], 0, true) + `<span class="plus">+</span>` + chip(T[1], 1, true) : chip(T[0], 0, false));
+  const box = $("todo"), C = run.chips;
+  if (!C.length) { box.innerHTML = `<span class="lbl">읽기 단계예요. 조작할 것은 없어요.</span>`; return; }
+  const first = C.findIndex((c) => !c.done && detectable(c));
+  box.innerHTML = `<span class="lbl">FM-1에서:</span>` + C.map((c, k) => {
+    const na = caps.link && !detectable(c) && !c.done;
+    const st = c.done && (detectable(c) || run.ok) ? "done" : na || c.kind === "manual" ? "na" : caps.link && k === first ? "wait" : "";
+    let face, word;
+    if (c.kind === "at" && !c.go) { face = `<span class="loc">${esc(c.w.label)}</span>`; word = "화면"; }
+    else if (c.kind === "at") { face = cap(c.go[0]); word = c.go[1] || "누르기"; }
+    else if (c.kind === "lane") { face = cap(LANE_KEYS[c.lane]) + `<span class="loc">${esc(c.t)}</span>`; word = c.word + (c.read && !c.done ? ` · ${c.have}/${c.steps.length}` : "") + (c.extra && c.extra.length ? ` · 스텝 ${c.extra.map((k) => k + 1).join("·")} 빼기` : ""); }
+    else { face = cap(c.t); word = c.word; }
+    if (st === "done") word = c.kind === "hold" ? "누른 채로 ✓" : c.kind === "lane" ? c.word + " ✓" : "✓";
+    else if (st === "na") word += " · 확인 불가";
+    const sep = k === 0 ? "" : C[k - 1].kind === "hold" ? `<span class="plus">+</span>` : `<span class="plus">→</span>`;
+    return `${sep}<span class="chip ${st}">${face}<em>${esc(word)}</em></span>`;
+  }).join("");
 }
 function setStatus(kind, html) { const el = $("status"); el.className = "status" + (kind ? " " + kind : ""); el.innerHTML = html; }
 function renderStatus() {
-  const T = run.targets;
-  if (!T.length) return setStatus("", "읽어 보고 <b>다음</b>을 누르세요.");
-  if (run.ok) return setStatus("ok", "✓ 확인됐어요! 잘했어요." + ($("auto").checked && pos < flat.length - 1 ? " 잠깐 뒤에 다음 단계로 넘어가요." : ""));
+  const C = run.chips;
+  if (!C.length) return setStatus("", "읽어 보고 <b>다음</b>을 누르세요.");
+  if (run.ok) {
+    if (run.already) return setStatus("ok", "✓ FM-1이 이미 이 화면에 있어요. 읽어 보고 <b>다음</b>을 누르세요.");
+    return setStatus("ok", "✓ 확인됐어요! 잘했어요." + ($("auto").checked && pos < flat.length - 1 ? " 잠깐 뒤에 다음 단계로 넘어가요." : ""));
+  }
   if (!caps.link) return setStatus("", "FM-1을 연결하면 조작을 자동으로 확인해요. 연결하지 않아도 <b>다음</b>으로 따라갈 수 있어요.");
-  const can = T.some((t, k) => detectable(t, run.combo && k > 0));
-  if (!can) return setStatus("", "이 조작은 USB로 확인할 수 없어요. FM-1에서 해 본 다음 <b>다음</b>을 누르세요.");
-  let html = "FM-1에서 해 보세요. 기다리는 중…";
-  if (Date.now() - run.at > 12000) html = "반응이 없나요? 화면이 예시와 비슷해졌다면 <b>다음</b>을 눌러도 돼요.";
+  const atChip = C.find((c) => c.kind === "at");
+  const away = atChip && caps.ui && ui.known && !whereOk(atChip.w);
+  if (!C.some(detectable)) {
+    return setStatus("", (away ? `먼저 FM-1을 <b>${esc(atChip.w.label)}</b> 화면으로 옮기세요. ` : "") +
+      "이 조작은 USB로 확인할 수 없어요. FM-1에서 해 본 다음 <b>다음</b>을 누르세요.");
+  }
+  if (C.some((c) => c.kind === "manual") || C.some((c) => c.kind === "ev" && !detectable(c))) {
+    return setStatus("", (away ? `먼저 FM-1을 <b>${esc(atChip.w.label)}</b> 화면으로 옮기세요. ` : "") +
+      "“확인 불가” 표시가 붙은 조작은 USB로 알 수 없어요. 해 본 다음 <b>다음</b>을 누르세요.");
+  }
+  let html = away ? `먼저 FM-1을 <b>${esc(atChip.w.label)}</b> 화면으로 옮기세요. 지금은 <b>${esc(here())}</b>이에요.`
+    : run.isGo ? "FM-1에서 해 보세요. 화면이 바뀌기를 기다리는 중…" : "FM-1에서 해 보세요. 기다리는 중…";
+  if (!away && Date.now() - run.at > 12000) html = "반응이 없나요? 화면이 예시와 비슷해졌다면 <b>다음</b>을 눌러도 돼요.";
+  if (run.why) html += `<span class="why">${esc(run.why)}</span>`;
   if (run.last) html += `<span class="seen">마지막으로 받은 신호: ${esc(describe(run.last))}</span>`;
   setStatus("", html);
 }
-setInterval(() => { if (run && !run.ok && run.targets.length && caps.link) renderStatus(); }, 2000);
+setInterval(() => { if (run && !run.ok && run.chips.length && caps.link) renderStatus(); }, 2000);
 
 $("prev").onclick = () => go(pos - 1);
 $("next").onclick = next;
@@ -394,7 +708,7 @@ document.addEventListener("keydown", (e) => {
 
 /* ----------------------------------------------------------- the USB link (SysEx, web/EDITOR_PROTOCOL.md) */
 const HDR = [0x7D, 0x46, 0x4C];
-const C = { INFO: 1, DESC: 5, WATCH: 22, PING: 25, SCREEN: 78, SCREEN_DATA: 79 };
+const C = { INFO: 1, DESC: 5, STEP_GET: 6, WATCH: 22, PING: 25, TRACK: 27, SCREEN: 78, SCREEN_DATA: 79 };
 const PUSHES = new Set([23, 24, 26, 32, 40, 41, 42, 43]);
 const WATCH_ALL = 63;                       // bits 0..5: CHANGED/RELOAD/STEP_CHANGED, TRACK_CHANGED, TRANSPORT, PUNCH, MUTATE, UI
 const frame = (cmd, args = []) => [0xF0, ...HDR, cmd & 0x7F, ...args, 0xF7];
@@ -441,9 +755,9 @@ class Link {
   }
 }
 
-const dev = { access: null, input: null, output: null, link: null, version: "", timer: 0, tick: 0, engine: -1, playing: null, wantPorts: null };
-const ui = { known: false, section: -1, page: "", layer: "", knobs: [] };
-const held = new Set();
+const dev = { access: null, input: null, output: null, link: null, version: "", timer: 0, tick: 0, engine: -1, preset: -1, sel: null, playing: null, wantPorts: null };
+const ui = { known: false, section: "", page: "", layer: "" };
+const layerLeft = {};                       // a layer's name -> when it closed (ms)
 const descCache = new Map();
 
 function setPill(kind, text) { const p = $("pill"); p.className = "pill" + (kind ? " " + kind : ""); p.textContent = text; }
@@ -492,7 +806,7 @@ function onPortChange(e) {
     closeLink(); setPill("err", "연결이 끊김");
     notice("FM-1 연결이 끊겼어요. 다시 꽂으면 자동으로 이어져요.");
     $("scrwait").hidden = false; $("scrwait").textContent = "연결이 끊겼어요";
-    caps.link = false; renderTodo(); renderStatus(); renderCaps();
+    caps.link = false; ui.known = false; renderWhere(); renderTodo(); renderStatus(); renderCaps();
   } else if (p.state === "connected" && !dev.link && dev.access && (PORT_RX.test(p.name || "") || (dev.wantPorts && (p.name === dev.wantPorts.i || p.name === dev.wantPorts.o)))) {
     clearTimeout(dev.retry); dev.retry = setTimeout(choosePorts, 400);
   }
@@ -514,7 +828,7 @@ async function open(input, output) {
   input.onmidimessage = onMidi;
   store.set("ports", { i: input.name, o: output.name });
   Object.assign(caps, { link: true, watch: false, perf: false, ui: false, notes: true, screen: false });
-  ui.known = false; held.clear(); dev.playing = null; descCache.clear();
+  ui.known = false; dev.playing = null; dev.sel = null; descCache.clear();
   let info = null;
   try { info = await dev.link.request(C.INFO, [], 1500); } catch (_) {}
   if (info) {
@@ -525,9 +839,16 @@ async function open(input, output) {
     notice("FM-1이 SysEx에 답하지 않아요. <b>JIANT FM</b> 펌웨어가 맞는지, 포트가 맞는지 확인해 주세요. 지금은 건반만 확인할 수 있어요.");
   }
   await watch();
+  if (info) {
+    try {                                     // TRACK with no argument only asks: the selected track (to tell ALGORITHM from PRESETS)
+      const t = await dev.link.request(C.TRACK, [], 900);
+      if (t.length >= 2) { dev.sel = t[0]; dev.engine = t[2 + 6 * t[0]] ?? -1; dev.preset = t[3 + 6 * t[0]] ?? -1; }
+    } catch (_) {}
+  }
   setPill("on", dev.version ? `연결됨 · ${dev.version}` : `연결됨 · ${input.name}`);
   $("connect").textContent = "다시 연결";
-  renderCaps(); renderTodo(); renderStatus();
+  renderCaps(); renderWhere(); renderTodo(); renderStatus();
+  if (run && run.lanes && !run.ok) readGrid();
   if (info) screenProbe();
   clearInterval(dev.timer); dev.tick = 0;
   dev.timer = setInterval(keepAlive, 1000);
@@ -587,38 +908,46 @@ function emitTransport(playing, raw) {
 function onPush(f, raw) {
   const a = f.a;
   switch (f.cmd) {
-    case 23: caps.watch = true; return emit({ kind: "param", scope: a[0], id: a[1], v: v14(a, 2), raw });
+    case 23: {
+      caps.watch = true;
+      const e = { kind: "param", scope: a[0], id: a[1], v: v14(a, 2), raw };
+      if (ui.known && ui.section === "HOME" && AT.ECO.pages.includes(ui.page) && !ui.layer) e.knobNo = homeKnobOf(e) || 0;
+      return emit(e);
+    }
     case 32: caps.watch = true; return emit({ kind: "param", scope: 0, track: a[0], id: a[1], v: v14(a, 2), raw });
-    case 24: caps.watch = true; dev.engine = a[0]; return emit({ kind: "reload", engine: a[0], preset: a[1], track: a[2], raw });
+    case 24: {                                // (the sound or the selected track: PRESETS keeps the track, ALGORITHM changes it)
+      caps.watch = true;
+      const was = dev.sel;
+      dev.engine = a[0]; dev.preset = a[1];
+      if (a.length > 2) dev.sel = a[2];
+      return emit({ kind: "reload", engine: a[0], preset: a[1], track: a[2], trackChanged: was == null || a.length < 3 ? null : a[2] !== was, raw });
+    }
     case 26: caps.watch = true; return emit({ kind: "step", index: a[0], track: a[1], raw });
     case 40: caps.perf = true; return emitTransport(a[0] ? 1 : 0, raw);
     case 41: caps.perf = true; return emit({ kind: "punch", bits: a[0] | a[1] << 7 | a[2] << 14 | a[3] << 21, raw });
     case 42: caps.perf = true; return emit({ kind: "mutate", track: a[0], raw });
-    case 43: {
-      if (!caps.ui) { caps.ui = true; renderCaps(); renderTodo(); renderStatus(); }
-      let i = 1, page;
-      [page, i] = readStr(a, i);
-      const layer = UI_LAYERS[a[i]] || "", button = a[i + 1]; i += 2;
-      const knobs = [];
-      for (let k = 0; k < 4 && i < a.length; k++) { let s; [s, i] = readStr(a, i); knobs.push(s); }
-      const first = !ui.known;
-      const changed = first || ui.page !== page || ui.section !== a[0] || ui.layer !== layer;
+    case 43: {                                // (V10.8.33) section, the page as its screen names it (0-ended), the layer held
+      const first = !caps.ui || !ui.known;
+      caps.ui = true;
+      const [page, i] = readStr(a, 1);
+      const section = UI_SECTIONS[a[0]] || `#${a[0]}`, layer = a[i] ? UI_LAYERS[a[i]] || `#${a[i]}` : "";
       const prev = { section: ui.section, page: ui.page, layer: ui.layer };
-      Object.assign(ui, { known: true, section: a[0], page, layer, knobs });
-      let byButton = "";
-      if (button != null && button !== 127) {
-        const name = UI_BUTTONS[button & 63] || `#${button & 63}`, up = !!(button & 64);
-        if (up) held.delete(name); else held.add(name);
-        byButton = name;
-        emit({ kind: "button", name, up, raw });
-      }
-      if (changed) emit({ kind: "ui", section: UI_SECTIONS[a[0]] || `#${a[0]}`, page, layer, prevLayer: prev.layer, knobs, byButton, initial: first, raw: byButton ? null : raw });
+      if (!first && prev.section === section && prev.page === page && prev.layer === layer) return;
+      if (prev.layer && prev.layer !== layer) layerLeft[prev.layer] = Date.now();
+      Object.assign(ui, { known: true, section, page, layer });
+      emit({ kind: "ui", section, page, layer, prev, initial: first, raw });
+      if (first) { renderCaps(); renderTodo(); renderStatus(); }
+      renderWhere();
       return;
     }
   }
 }
 function emit(ev) {
   ev.t = Date.now();
+  if (run && run.lanes && !run.ok) {
+    if (ev.kind === "step" && ev.index < 16) readStep(ev.index);
+    else if (ev.kind === "reload") readGrid();               // (another track, a pattern loaded, a clear)
+  }
   const hit = onStepEvent(ev);
   log(ev, hit);
   if (ev.kind === "param" && caps.link) nameParam(ev);
@@ -626,9 +955,9 @@ function emit(ev) {
 function describe(ev) {
   switch (ev.kind) {
     case "button": return `버튼 ${ev.name} ${ev.up ? "뗌" : "누름"}`;
-    case "ui": return `화면 ${ev.section} › ${ev.page || "-"}${ev.layer ? ` (레이어 ${ev.layer})` : ""}${ev.knobs && ev.knobs.some(Boolean) ? ` · 노브 ${ev.knobs.filter(Boolean).join(" ")}` : ""}`;
-    case "param": return `${ev.track != null ? `트랙 ${ev.track + 1} ` : ev.scope ? "전체 " : ""}${ev.label || "#" + ev.id} = ${ev.v}`;
-    case "reload": return `사운드/트랙 바뀜: 엔진 ${ev.engine}, 프리셋 ${ev.preset + 1}${ev.track != null ? `, 트랙 ${ev.track + 1}` : ""}`;
+    case "ui": return `화면 ${ev.page === "MENU" ? "MENU" : `${ev.section} › ${ev.page || "—"}`}${ev.layer ? ` · ${ev.layer} 누르는 중` : ""}`;
+    case "param": return `${ev.knobNo ? `KNOB ${ev.knobNo} · ` : ""}${ev.track != null ? `트랙 ${ev.track + 1} ` : ev.scope ? "전체 " : ""}${ev.label || "#" + ev.id} = ${ev.v}`;
+    case "reload": return ev.trackChanged ? `트랙 T${ev.track + 1} 선택 (ALGORITHM)` : `소리 바뀜: 엔진 ${ev.engine}, 프리셋 ${ev.preset + 1}${ev.track != null ? ` (T${ev.track + 1})` : ""}`;
     case "step": return `시퀀스 스텝 ${ev.index + 1} 바뀜`;
     case "transport": return ev.playing ? "재생 시작" : "정지";
     case "punch": return `펀치 인 효과 ${ev.bits ? "0x" + ev.bits.toString(16) : "없음"}`;
@@ -676,12 +1005,13 @@ function log(ev, hit) {
   $("moncount").textContent = `· ${logCount}개`;
 }
 function renderCaps() {
-  const it = [["link", "USB 연결"], ["watch", "노브·사운드 변화"], ["perf", "재생·효과"], ["ui", "버튼·페이지"], ["screen", "화면 미러"]];
+  const it = [["link", "USB 연결"], ["watch", "노브·사운드 변화"], ["perf", "재생·효과"], ["ui", "지금 화면(섹션·페이지·레이어)"], ["screen", "화면 미러"]];
   $("caps").innerHTML = it.map(([k, n]) => `<span class="${caps[k] ? "yes" : ""}">${caps[k] ? "✓" : "–"} ${n}</span>`).join("");
 }
 $("copylog").onclick = async () => {
   const head = [`JIANT FM live tutorial log · ${new Date().toISOString()}`, `firmware: ${dev.version || "?"} · port: ${dev.input ? dev.input.name : "-"}`,
-    `caps: ${Object.entries(caps).map(([k, v]) => `${k}=${v ? 1 : 0}`).join(" ")}`, `step: ${flat[pos].key} (${flat[pos].do || "-"})`, ""];
+    `caps: ${Object.entries(caps).map(([k, v]) => `${k}=${v ? 1 : 0}`).join(" ")} · screen now: ${ui.known ? here() : "-"} · track: ${dev.sel == null ? "-" : "T" + (dev.sel + 1)}`,
+    `step: ${flat[pos].key} (${flat[pos].do || "-"})`, ""];
   const txt = head.concat(logLines.slice(-200)).join("\n");
   try { await navigator.clipboard.writeText(txt); $("copied").textContent = "복사했어요"; }
   catch (_) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove(); $("copied").textContent = "복사했어요"; }
