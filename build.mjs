@@ -72,8 +72,10 @@ const qs = questions.map((q) => {
   return { id: q.id, go: q.go, q: enQ[q.id] };
 });
 
+const app = readFileSync(path.join(HERE, "src", "app.html"), "utf8");
+const own = [...app.matchAll(/\bbonus\(\s*"[^"]+",\s*"([a-z0-9_]+)"/g)].map((m) => ({ shot: m[1] }));   // (the page's own chapters)
 const shots = {};
-for (const c of out) for (const s of c.steps) if (s.shot && !shots[s.shot]) {
+for (const s of out.flatMap((c) => c.steps).concat(own)) if (s.shot && !shots[s.shot]) {
   const f = path.join(MAN, "shots", s.shot + ".png");
   if (!existsSync(f)) throw new Error(`missing screen ${f}`);
   const png = readFileSync(f);
@@ -85,12 +87,11 @@ let rev = "";
 try { rev = execFileSync("git", ["-C", JIANT, "log", "-1", "--format=%h %cs"], { encoding: "utf8" }).trim(); } catch (_) {}
 
 const data = { source: `JIANT ${rev}`.trim(), chapters: out, questions: qs, shots };
-const app = readFileSync(path.join(HERE, "src", "app.html"), "utf8");
 const MARK = "/*__TOUR_DATA__*/null";
 if (!app.includes(MARK)) throw new Error("src/app.html: no data marker");
 const json = JSON.stringify(data).replace(/</g, "\\u003c");     // (no "</script>" inside the page's script)
 const html = app.replace(MARK, () => json);
 mkdirSync(path.join(HERE, "dist"), { recursive: true });
 writeFileSync(path.join(HERE, "dist", "jiant-live-tutorial.html"), html);
-console.log(`dist/jiant-live-tutorial.html: ${out.length} chapters, ${nSteps} steps (+ the page's bonus chapter), ${qs.length} questions, ` +
+console.log(`dist/jiant-live-tutorial.html: ${out.length} chapters, ${nSteps} steps (+ the page's bonus chapters), ${qs.length} questions, ` +
   `${Object.keys(shots).length} screens, ${(html.length / 1024).toFixed(0)} KiB (${data.source})`);

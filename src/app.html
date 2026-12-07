@@ -3,8 +3,9 @@
      JIANT FM live tutorial: the JIANT manual's tutorial, checked on a real FM-1 over USB (Web MIDI).
      The steps, their English words and the reference screens are JIANT's (web/manual: tour.js, tour.en.js, shots/),
      GPL-3.0-only, Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant). The protocol: JIANT's web/EDITOR_PROTOCOL.md.
-     This page only reads the FM-1: INFO, DESC, STEP_GET, WATCH, PING, TRACK (the query, no argument) and SCREEN,
-     never a command that changes it. The last chapter (a lo-fi beat in the feel of Idealism's "controlla") is this page's own.
+     This page only reads the FM-1: INFO, DESC, STEP_GET, NAMES, WATCH, PING, TRACK (the query, no argument), TRACK_STEP and
+     TRACK_PARAM (their reads: track and index or id, no value) and SCREEN, never a command that changes it.
+     The last two chapters (a lo-fi beat in the feel of Idealism's "controlla") are this page's own.
      Build: node build.mjs (puts the tutorial's data in at the marker below). -->
 <html lang="ko">
 <head>
@@ -219,34 +220,63 @@ const rich = (s) => esc(s).replace(/\[([^\]]+)\]/g, (m, t) => cap(t));
 const OVERRIDE = {
   "welcome.how": { t: "How it works", d: "At each step this page names what to do on your FM-1 and the screen to do it on, and listens to it over USB: when it sees you did it there, the step is done and the next one comes. Try it now: turn the [SELECT] knob. When a step says \"hold A and touch B\", keep A down while you touch B." },
 };
-/* (this page's own, not the manual's) the last chapter: a lo-fi hip hop beat in the feel of Idealism's "controlla" (2017,
-   80 BPM, F# major): a boom bap on T1's DRUM grid, swing, the master's TAPE. Not the record's drums: its feel. */
+/* (this page's own, not the manual's) the last two chapters: a lo-fi hip hop beat in the feel of Idealism's "controlla" (2017,
+   about 78-80 BPM; the key told as F# major, so D# minor's notes): a boom bap on T1's DRUM grid, then a bass on T2, an
+   electric piano's chords on T3 and a bell on T4, step recorded, a low-pass and the sends. Not the record's parts: its feel */
 const bonus = (id, shot, t, d) => ({ id, key: "controlla." + id, do: "", targets: [], shot, t, d });
-DATA.chapters.push({ id: "controlla", t: "보너스: controlla lo-fi 비트", d: "DRUM-X 그리드로 Idealism 〈controlla〉 느낌의 lo-fi 힙합 비트를 직접 찍어 봐요.", steps: [
-  bonus("intro", "drumx", "보너스: Idealism 〈controlla〉 느낌 lo-fi 비트",
-    "마지막으로 비트를 하나 직접 찍어 봐요. Idealism의 〈controlla〉(2017)는 느긋한 lo-fi 힙합이에요. 약 80 BPM, F♯ major예요. 원곡을 그대로 옮기지는 않아요. lo-fi 힙합의 기본인 붐뱁 드럼에 스윙과 테이프 질감을 더해 그 느낌을 만들어요: 묵직한 킥, 2박과 4박의 스네어, 8분음표 하이햇, 살짝 밀린 그루브."),
+DATA.chapters.push({ id: "controlla", t: "보너스 1: controlla 드럼", d: "Idealism 〈controlla〉 느낌의 lo-fi 힙합 비트를 4트랙으로 만들어요. 먼저 T1 DRUM-X 그리드로 드럼을 찍어요.", steps: [
+  bonus("intro", "drumx", "보너스: Idealism 〈controlla〉 따라 만들기",
+    "마지막으로 lo-fi 힙합 비트를 하나 만들어 봐요. 본보기는 Idealism의 〈controlla〉(2017)예요. 약 78–80 BPM의 느긋한 곡이고, 16스텝(한 마디) 루프를 4트랙으로 쌓아요: T1 드럼, T2 베이스, T3 일렉트릭 피아노 코드, T4 벨. 시작하기 전에 원곡을 틀어 놓고 킥과 스네어를 입으로 따라 해 보세요: 쿵(1) – 짝(5) – 쿵쿵(8, 11) – 짝(13). 괄호 안 숫자가 이제 찍을 스텝이에요."),
   bonus("track", "home", "DRUM-X 트랙 고르기",
     "[ALGORITHM]을 돌려 DRUM-X 트랙을 고르세요. 처음 상태라면 T1이 DRUM-X예요."),
-  bonus("tempo", "global", "템포 80",
-    "[GLO]를 누른 채로 [SELECT]를 돌려 템포를 80 근처(78–82)로 맞추세요. lo-fi다운 느긋한 속도예요."),
+  bonus("tempo", "global", "템포 78",
+    "[GLO]를 누른 채로 [SELECT]를 돌려 템포를 78에 맞추세요(75–82면 통과). lo-fi다운 느긋한 속도예요."),
   bonus("grid", "drum", "드럼 그리드 열기",
     "[SEQ]를 누르세요. DRUM-X 트랙의 SEQ › STEP은 드럼 그리드예요. 흰 건반 16개([F3]부터 [G5]까지)가 스텝 1–16이고, 검은 건반 1–8이 소리(레인)를 골라요: [F#3] KICK, [G#3] SNARE, [A#3] CLAP, [C#4] HAT CL, [D#4] HAT OP, [F#4] TOM, [G#4] RIM, [A#4] BELL."),
   bonus("clear", "drum", "빈 패턴에서 시작",
     "[REC]를 누른 채로 [F3]을 누르면 이 트랙의 스텝이 모두 지워져요. 따로 묻지 않아요. 잘못 지웠으면 [GLO]를 누른 채로 [G4](UNDO)로 되돌려요."),
   bonus("kick", "drum", "킥: 스텝 1, 8, 11",
-    "[F#3]을 한 번 눌러 KICK 레인을 고르고, 흰 건반 [F3](스텝 1), [F4](스텝 8), [B4](스텝 11)를 누르세요. 첫 박에 한 번, 마디 뒤쪽에 엇박으로 두 번 오는 붐뱁 킥이에요. 잘못 누른 스텝은 그 건반을 한 번 더 누르면 빠져요."),
-  bonus("snare", "drum", "스네어: 2박과 4박",
-    "[G#3]로 SNARE 레인을 고르고 [C4](스텝 5)와 [D5](스텝 13)를 누르세요. 힙합의 백비트예요."),
+    "[F#3]을 한 번 눌러 KICK 레인을 고르고, 흰 건반 [F3](스텝 1), [F4](스텝 8), [B4](스텝 11)를 누르세요. 입으로 따라 한 '쿵 … 쿵쿵'이에요. 잘못 누른 스텝은 그 건반을 한 번 더 누르면 빠져요."),
+  bonus("snare", "drum", "스네어: 스텝 5, 13",
+    "[G#3]로 SNARE 레인을 고르고 [C4](스텝 5)와 [D5](스텝 13)를 누르세요. '짝'이 오는 2박과 4박, 힙합의 백비트예요."),
   bonus("hat", "drum", "하이햇: 8분음표",
     "[C#4]로 HAT CL 레인을 고르고 홀수 스텝을 모두 누르세요: [F3] [A3] [C4] [E4] [G4] [B4] [D5] [F5] (스텝 1, 3, 5, 7, 9, 11, 13, 15)."),
   bonus("swing", "layer_seq_tools", "스윙: 살짝 밀린 그루브",
     "[SEQ]를 누른 채로 [KNOB 3](SWING)을 오른쪽으로 조금 돌리세요. 짝수 스텝이 살짝 늦게 와서 lo-fi 특유의 느슨한 그루브가 돼요."),
   bonus("play", "drum", "들어 보기",
-    "[PLAY]를 누르세요. 돌아가는 동안에도 레인을 고르고 스텝을 더하거나 빼면 바로 바뀌어요. 스네어 앞 스텝 4나 12에 킥을 하나 더 넣어 보세요."),
-  bonus("tape", "drum", "테이프 질감",
+    "[PLAY]를 누르고 원곡의 '쿵-짝-쿵쿵-짝'과 비교해 보세요. 돌아가는 동안에도 레인을 고르고 스텝을 더하거나 빼면 바로 바뀌어요. 다 들었으면 [PLAY]로 멈추세요. 다음 챕터의 스텝 녹음은 멈춘 상태에서만 돼요."),
+] });
+DATA.chapters.push({ id: "controlla2", t: "보너스 2: controlla 베이스·코드·벨", d: "T2 베이스, T3 일렉트릭 피아노 코드, T4 벨을 스텝 녹음으로 얹고, 필터와 리버브로 lo-fi 질감을 만들어요.", steps: [
+  bonus("t2", "home", "T2로 가기",
+    "이제 멜로디 트랙이에요. 음악이 멈춘 상태에서 [ALGORITHM]을 돌려 T2를 고르세요. 처음 상태라면 T2는 VOICE 트랙이에요. 트랙을 고르면 스텝 커서도 스텝 1로 돌아가요."),
+  bonus("key", "scl", "키: D♯ minor",
+    "[SCL]를 누르고 [KNOB 1](ROOT)을 D#, [KNOB 2](SCALE)를 MIN, [KNOB 3](QUANT)을 WHITE로 맞추세요. 원곡의 키는 F♯ major로 알려져 있는데, D♯ minor는 그 나란한조라 쓰는 음이 같아요. 레시피의 '마이너 스케일 잠금'이 이거예요. QUANT가 WHITE면 흰 건반이 스케일 음만 차례로 내서 틀린 음이 나지 않고, [C4]가 으뜸음 D♯이에요. 멜로디 트랙은 모두 이 설정을 같이 써요."),
+  bonus("bass", "edit_analog", "베이스 소리: SUB BASS",
+    "[EDIT]를 누른 채로 [PRESETS]를 돌리면 엔진의 첫 소리로 건너뛰어요. ANALOG(첫 소리 SAW LEAD)가 나올 때까지 간 다음, 손을 떼고 [PRESETS]를 오른쪽으로 돌려 SUB BASS를 고르세요. 이름에 BASS가 들어간 소리라면 다른 것도 괜찮아요(FM BASS, MATH BASS …)."),
+  bonus("bassclear", "layer_rec", "T2 비우기",
+    "[SEQ]를 눌러 STEP 화면(피아노 롤)으로 가서, [REC]를 누른 채로 [F3](CLEAR)을 누르세요. T2의 스텝이 모두 지워져요."),
+  bonus("bassnotes", "lente_bar", "베이스: 스텝 1, 8, 11",
+    "킥과 같은 자리에 베이스를 써요. 음악이 멈춘 상태에서 [REC]를 한 번 누르면 화면에 KEYS WRITE STEPS가 나와요(스텝 녹음). [OCT-]를 두 번 눌러 낮게 내린 다음, 커서가 스텝 1에 있을 때 [C4](D♯)를 누르세요. 써지고 커서가 스텝 2로 가요. [PRESETS]를 오른쪽으로 돌리면 커서가 한 스텝씩 가고 화면에 STEP 번호가 나와요. STEP 8에서 [A3](B), STEP 11에서 [A3](B)를 누르세요. 다 쓰면 [REC]를 한 번 더 눌러 녹음을 끄고, [OCT+]를 두 번 눌러 옥타브를 되돌려요."),
+  bonus("ep", "edit_fm6", "T3: 일렉트릭 피아노",
+    "[ALGORITHM]으로 T3를 고르세요. [EDIT]를 누른 채로 [PRESETS]를 돌려 FM6으로 가면 첫 소리가 TINE EP예요(로즈 같은 일렉트릭 피아노). 이름에 EP나 PIANO가 들어간 소리라면 다른 것도 괜찮아요(CZ PIANO, STRING의 PIANO …)."),
+  bonus("epclear", "layer_rec", "T3 비우기",
+    "STEP 화면에서 [REC]를 누른 채로 [F3](CLEAR)을 눌러 T3를 비우세요."),
+  bonus("chords", "roll_chords", "코드: 스텝 1과 9, 길게",
+    "[REC]를 한 번 눌러 스텝 녹음을 켜요(커서는 스텝 1). [C4] [E4] [G4] [B4]를 함께 누른 채로 [KNOB 1]을 돌려 화면에 LEN 8 STEPS가 나오게 한 다음 손을 떼세요. D♯m7 코드가 8스텝 동안 이어지고 커서는 스텝 9로 가요. 이어서 [A3] [C4] [E4] [G4]를 누른 채로 LEN 8 → Bmaj7이에요. 다 쓰면 [REC]를 한 번 더 눌러 녹음을 끄세요."),
+  bonus("bellsound", "home", "T4: 벨 소리",
+    "[ALGORITHM]으로 T4를 고르고 [PRESETS]로 이름에 BELL이 들어간 소리를 고르세요. 처음 상태의 T4는 MATH 트랙이라 [PRESETS]를 돌리면 MATH BELL이 나와요. FM6의 BELL도 좋아요."),
+  bonus("bellclear", "layer_rec", "T4 비우기",
+    "STEP 화면에서 [REC]를 누른 채로 [F3](CLEAR)을 눌러 T4를 비우세요."),
+  bonus("bell", "lente_bar", "벨: 스텝 4, 7, 15",
+    "[REC]로 스텝 녹음을 켜고 [OCT+]를 한 번 눌러 높게 올려요. [PRESETS]로 커서를 STEP 4로 옮겨 [G4](A♯), STEP 7에서 [E4](F♯), STEP 15에서 [B4](C♯)를 누르세요. 코드 사이사이에 가볍게 울리는 소리예요. 다 쓰면 [REC]로 녹음을 끄고 [OCT-]로 옥타브를 되돌려요."),
+  bonus("filter", "ed_filter", "EP를 부드럽게: 로우패스 필터",
+    "[ALGORITHM]으로 T3(EP)를 다시 고르고 [EDIT]를 누르세요. FILTER 페이지가 나올 때까지 [EDIT]를 더 눌러요. TYPE이 LP(로우패스)인 것을 보고 [KNOB 2](CUT)를 왼쪽으로 돌려 반쯤 닫으세요. 높은 소리가 깎여 먹먹하고 따뜻해져요. 레시피의 '로우패스 필터'는 FX가 아니라 여기, 트랙의 EDIT › FILTER에 있어요."),
+  bonus("space", "fx_track_sends", "공간감: 리버브와 딜레이",
+    "[FX]를 누르세요. 첫 페이지 SENDS에서 [KNOB 3](REV)을 오른쪽으로 돌려 EP에 리버브를 걸고, [KNOB 2](DLY)로 딜레이를 조금 더하세요. 보내는 양은 트랙마다 따로라서, T4(벨)도 [ALGORITHM]으로 골라 같은 페이지에서 리버브를 올려 보세요."),
+  bonus("tape", "pg_tape", "테이프 질감",
     "lo-fi의 바랜 소리를 더해요. [FX]를 누르고 [SELECT]를 오른쪽 끝(EQ)까지 돌린 다음 왼쪽으로 한 칸 가면 TAPE 페이지예요. [KNOB 1](TAPE)로 테이프를 걸고 [KNOB 2](WOW)로 음이 살짝 흔들리게 해 보세요."),
-  bonus("more", "scl", "더 해 보기",
-    "코드나 멜로디를 얹으려면 먼저 [SCL]에서 키를 원곡처럼 F♯ major로 맞추세요(ROOT F#). SCL의 CHORD를 켜면 건반 하나로 스케일의 코드가 나와서 lo-fi 코드를 깔기 쉬워요. [ALGORITHM]으로 다른 트랙을 골라 연주하거나 스텝을 찍고, 마음에 들면 SAVE › PART SLOTS에 파트로 저장해 두세요. 수고했어요!"),
+  bonus("more", "layer_glo_active", "완성: 같이 듣고 저장하기",
+    "[PLAY]로 네 트랙을 같이 들어 보세요. [GLO]를 누른 채로 검은 건반 [F#3] [G#3] [A#3] [C#4](T1–T4 뮤트)로 트랙을 껐다 켜면서 드럼 → 베이스 → 코드 → 벨 순서로 쌓아 보세요. 마음에 들면 SAVE › PART SLOTS에 파트로 저장해 두세요. 원곡을 옮긴 게 아니라 같은 장르의 공식으로 만든 비트라서, 코드와 음을 바꿔 가며 내 곡으로 만들어도 좋아요. 수고했어요!"),
 ] });
 const flat = [];
 DATA.chapters.forEach((c, ci) => c.steps.forEach((s, si) => flat.push({ ...s, ...(OVERRIDE[s.key] || {}), ci, si })));
@@ -288,6 +318,8 @@ const AT = {
   EUCL_ANY: { sec: "SEQ", pages: ["EUCLID", "MODES", "MELODY"], label: "SEQ › EUCLID", how: "EUCL 탭이 나올 때까지 [SEQ]를 여러 번 눌러요" },
   FX:       { sec: "FX", label: "FX", how: "[FX] 누르기" },
   TAPE:     { sec: "FX", pages: ["TAPE"], label: "FX › TAPE", how: "[FX]를 누르고 [SELECT]를 오른쪽 끝(EQ)까지 돌린 다음 왼쪽으로 한 칸" },
+  SENDS:    { sec: "FX", pages: ["SENDS"], label: "FX › SENDS", how: "[FX] 누르기. 다른 페이지가 나오면 SENDS가 나올 때까지 [FX]를 더 눌러요" },
+  FILTER:   { sec: "EDIT", pages: ["FILTER"], label: "EDIT › FILTER", how: "[EDIT] 누르기. FILTER가 나올 때까지 [EDIT]를 더 눌러요 (TONE 탭의 첫 페이지)" },
   MIXER:    { sec: "GLO", pages: ["MIXER"], label: "GLO › MIXER", how: "[GLO] 누르기. 다른 페이지가 나오면 MIXER가 나올 때까지 [GLO]를 더 눌러요" },
   SYSTEM:   { sec: "GLO", pages: ["SYSTEM"], label: "GLO › SYSTEM", how: "[GLO]를 눌러 SETUP 탭(GLOBAL)으로 간 다음 [SELECT]를 오른쪽으로 한 칸" },
   ENV:      { sec: "ENV", label: "ENV", how: "[ENV] 누르기" },
@@ -333,6 +365,9 @@ const T = {
   tempo: (ev) => ev.kind === "param" && ev.scope === 1 && ev.id === 0,                          // (G_BPM)
   swing: (ev) => ev.kind === "param" && !ev.scope && ev.track == null && ev.id === 31,            // (P_SSWING: the SEQ layer's KNOB 3)
   tempoIn: (lo, hi) => (ev) => T.tempo(ev) && ev.v >= lo && ev.v <= hi,                          // (G_BPM: whole BPM, 40..240)
+  cutDown: (t) => (ev) => ev.kind === "param" && !ev.scope && ev.track == null && (ev.id === 113 || ev.id === 119) &&
+                          dev.sel === t && ev.v <= 100,   // (FILTER's KNOB 2: P_FCUT, ANALOG's P_E4; 127 = open)
+  rev: (ev) => ev.kind === "param" && !ev.scope && ev.track == null && ev.id === 36,              // (SENDS's KNOB 3: P_REV)
   play: (ev) => ev.kind === "transport",
   start: (ev) => ev.kind === "transport" && ev.playing === 1,
   punch: (ev) => ev.kind === "punch" && ev.bits !== 0,
@@ -351,6 +386,73 @@ const state = (t, word, need, test) => ({ kind: "state", t, word, need, test });
 const LANES = ["KICK", "SNARE", "CLAP", "HAT CL", "HAT OP", "TOM", "RIM", "BELL"];
 const LANE_KEYS = ["F#3", "G#3", "A#3", "C#4", "D#4", "F#4", "G#4", "A#4"];
 const lane = (l, steps) => ({ kind: "lane", lane: l, t: LANES[l], steps: steps.map((n) => n - 1), word: "스텝 " + steps.join("·") });
+/* the song as the FM-1 has it, read only: TRACK (27, no argument: each track's engine, preset, armed), TRACK_STEP (30: a
+   track's step), TRACK_PARAM (31: a track's value), NAMES (10: an engine's preset names). A probe chip is told by them,
+   read when its step starts, after each change the FM-1 pushes and every 2 s */
+const fm = { tracks: null, steps: [], params: [], names: new Map(), nm: {}, busy: false, again: false };
+const probe = (t, word, read, test, more) => ({ kind: "probe", t, word, read, test, ...more });
+const SCALES = ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"];
+const QUANTS = ["OFF", "SNAP", "WHITE", "SEQ"];                // (params.c N_SCALE, N_QUANT)
+const tval = (t, id) => (fm.params[t] || {})[id];
+const armed = (t) => !!(fm.tracks && fm.tracks[t] && fm.tracks[t].armed);
+/* track t's steps 1..16 as notes: each NOTE step with notes (ST_NOTE 0), how many, how many steps it lasts with the TIEs
+   (ST_TIE 1) after it; null while not read */
+function melody(t) {
+  const s = fm.steps[t];
+  if (!s || s.filter(Boolean).length < 16) return null;
+  const out = [];
+  for (let i = 0; i < 16; i++) if (s[i].time === 0 && s[i].n > 0) {
+    let len = 1;
+    while (i + len < 16 && s[i + len].time === 1) len++;
+    out.push({ i, n: s[i].n, len });
+  }
+  return out;
+}
+function notesTest(t, want, min, len) {
+  const m = melody(t);
+  if (!m) return {};
+  const at = want.map((n) => n - 1), have = m.filter((x) => at.includes(x.i));
+  const extra = m.filter((x) => !at.includes(x.i)).map((x) => x.i + 1);
+  const thin = have.filter((x) => x.n < min).map((x) => x.i + 1), short = have.filter((x) => x.len < len).map((x) => x.i + 1);
+  const all = have.length === at.length;
+  const why = extra.length ? `스텝 ${extra.join(", ")}에도 음이 있어요. PRESETS로 커서를 그 스텝에 두고 SEQ를 누른 채로 G5(CLR STEP)로 지우거나, REC를 누른 채로 F3으로 비우고 다시 써요.`
+    : all && thin.length ? `스텝 ${thin.join(", ")}은(는) 음이 하나예요. 건반 여러 개를 함께 눌러 코드로 써요.`
+    : all && short.length ? `스텝 ${short.join(", ")}의 코드가 짧아요(${len}스텝 이상). 건반을 누른 채로 KNOB 1로 LEN을 늘리거나, 커서를 그 스텝에 두고 KNOB 3(TIME)으로 늘려요.` : "";
+  return { done: all && !extra.length && !thin.length && !short.length, now: `${have.length}/${at.length}`, why };
+}
+const soft = (c) => ({ ...c, soft: true });                    // (shown, not needed: a track already empty is done)
+const STOP_FIRST = "음악이 돌고 있어요. 스텝 녹음은 멈춘 상태에서만 돼요. PLAY로 멈추세요.";
+const pickTrack = (t) => state("ALGORITHM", `돌려서 T${t + 1}로`, "watch", () => dev.sel === t);
+/* track t's sound: its preset's name (NAMES) matches */
+const soundIs = (t, rx, word) => probe("PRESETS", word, { tracks: 1, names: [t] }, () => {
+  const k = fm.tracks && fm.tracks[t], names = k && fm.nm[k.engine];
+  if (!names) return {};
+  const name = names[k.preset];
+  return { done: name != null && rx.test(name), now: name || "사용자 소리" };
+});
+/* track t holds no notes and no hits (REC + F3: CLEAR) */
+const cleared = (t) => probe("F3", "CLEAR", { steps: [t] }, () => {
+  const m = melody(t), hit = (fm.steps[t] || []).some((x) => x && x.hit);
+  return m ? { done: !m.length && !hit, now: m.length ? `음 ${m.length}개 남음` : "" } : {};
+});
+/* step recording on track t: armed (REC, stopped), the notes on those steps and nowhere else, then REC again (armed and
+   playing, the keys and knobs would record live) */
+function write(t, steps, o = {}) {
+  const test = () => notesTest(t, steps, o.min || 1, o.len || 1), R = { tracks: 1, steps: [t] };
+  return [
+    pickTrack(t),
+    probe("REC", "한 번 누르기", R, () => ({ done: armed(t) || !!test().done, why: !armed(t) && dev.playing === 1 ? STOP_FIRST : "" })),
+    probe(null, o.word || "쓰기", R, test, { loc: `T${t + 1} 스텝 ${steps.join("·")}` }),
+    probe("REC", "한 번 더 (녹음 끄기)", R, () => ({ done: !!test().done && !armed(t),
+      why: armed(t) && dev.playing === 1 ? "녹음이 켜진 채로 재생 중이라 건반과 노브가 실시간으로 녹음돼요. PLAY로 멈추세요." : "" })),
+  ];
+}
+/* the SCL page's KNOB k on the melodic tracks (they share it: ui_input.c scale_link), read from T2 */
+const sclIs = (k, id, want, names, label) => probe(`KNOB ${k}`, names[want], { params: [[1, id]] }, () => {
+  const v = tval(1, id);
+  return v == null ? {} : { done: v === want, now: "지금 " + (names[v] ?? v),
+    why: v !== want && dev.engine === 10 ? "DRUM-X 트랙이 골라져 있으면 SCL이 멜로디 트랙에 걸리지 않아요. ALGORITHM으로 T2를 고르세요." : "" };
+}, { loc: label });
 const OLD = (s) => ({ old: true, text: s });
 const KNOB_NOTE = "이 페이지의 노브는 모두 스텝을 바꿔서 KNOB 1–4를 구분할 수 없어요. 이 화면에서 아무 노브나 돌리면 확인돼요. SELECT, PRESETS, ALGORITHM은 세지 않아요.";
 const HOME_NOTE = "HOME의 ECOSYSTEM·BEING에서는 노브마다 바꾸는 파라미터가 달라서 어느 노브인지 구분해요. SELECT, PRESETS, ALGORITHM은 세지 않아요.";
@@ -438,7 +540,7 @@ const RULES = {
   "next.search":     { note: "레퍼런스와 검색은 JIANT 매뉴얼 페이지에 있어요. 이 파일에는 없어요." },
   "controlla.intro": { note: "이 챕터는 JIANT 매뉴얼이 아니라 이 페이지가 덧붙인 거예요. 원곡을 옮긴 게 아니라 같은 장르(lo-fi 힙합)의 리듬으로 만든 비트예요." },
   "controlla.track": { chips: [state("ALGORITHM", "돌려서 DRUM-X 트랙으로", "watch", () => dev.engine === 10)] },
-  "controlla.tempo": { chips: [hold("GLO"), ev("SELECT", "돌려서 78–82", "watch", T.tempoIn(78, 82))] },
+  "controlla.tempo": { chips: [hold("GLO"), ev("SELECT", "돌려서 78", "watch", T.tempoIn(75, 82))] },
   "controlla.grid":  { at: AT.STEP, go: "SEQ", chips: [state("DRUM-X", "트랙", "watch", () => dev.engine === 10)] },
   "controlla.clear": { chips: [hold("REC"), ev("F3", "건반", "watch", (e) => e.kind === "step" || e.kind === "reload")] },
   "controlla.kick":  { at: AT.STEP, chips: [lane(0, [1, 8, 11])], note: "이 단계부터는 FM-1의 스텝을 직접 읽어서, 맞는 스텝에 맞는 소리가 켜졌는지 확인해요." },
@@ -446,8 +548,26 @@ const RULES = {
   "controlla.hat":   { at: AT.STEP, chips: [lane(3, [1, 3, 5, 7, 9, 11, 13, 15])] },
   "controlla.swing": { chips: [hold("SEQ"), ev("KNOB 3", "돌리기", "watch", T.swing)] },
   "controlla.play":  { chips: [ev("PLAY", "누르기", "perf", T.play)] },
+  "controlla.t2":        { chips: [pickTrack(1)] },
+  "controlla.key":       { see: AT.SCL, chips: [sclIs(1, 25, 3, NAMES, "ROOT"), sclIs(2, 26, 2, SCALES, "SCALE"), sclIs(3, 27, 2, QUANTS, "QUANT")],
+                           note: "[SCL]을 누른 채로 [D#4]를 눌러도 ROOT가 D#이 돼요. 이 단계부터는 FM-1의 값과 스텝을 직접 읽어서 확인해요." },
+  "controlla.bass":      { chips: [pickTrack(1), soundIs(1, /BASS/, "이름에 BASS")], note: "고른 소리는 FM-1의 프리셋 이름 목록을 읽어서 확인해요." },
+  "controlla.bassclear": { at: AT.STEP, go: "SEQ", chips: [pickTrack(1), soft(hold("REC")), cleared(1)] },
+  "controlla.bassnotes": { at: AT.STEP, chips: write(1, [1, 8, 11]),
+                           note: "커서 위치와 OCT는 USB로 알려 주지 않아요. 스텝에 써진 음을 읽어서 맞는 스텝에 음이 있는지 확인해요(음 높이는 보지 않아요)." },
+  "controlla.ep":        { chips: [pickTrack(2), soundIs(2, /(^| )EP( |$)|PIANO/, "이름에 EP·PIANO")] },
+  "controlla.epclear":   { at: AT.STEP, go: "SEQ", chips: [pickTrack(2), soft(hold("REC")), cleared(2)] },
+  "controlla.chords":    { at: AT.STEP, chips: write(2, [1, 9], { min: 2, len: 4, word: "코드 쓰기" }),
+                           note: "스텝 1과 9에 음이 2개 이상인 코드가 있고, 각각 4스텝 이상 이어지면 확인돼요." },
+  "controlla.bellsound": { chips: [pickTrack(3), soundIs(3, /BELL/, "이름에 BELL")] },
+  "controlla.bellclear": { at: AT.STEP, go: "SEQ", chips: [pickTrack(3), soft(hold("REC")), cleared(3)] },
+  "controlla.bell":      { at: AT.STEP, chips: write(3, [4, 7, 15]) },
+  "controlla.filter":    { at: AT.FILTER, go: ["EDIT", "여러 번 눌러 FILTER로"], chips: [pickTrack(2), knob("KNOB 2", T.cutDown(2))],
+                           note: "T3에서 CUT이 100 아래로 내려가면 확인돼요." },
+  "controlla.space":     { at: AT.SENDS, go: "FX", chips: [knob("KNOB 3", T.rev)] },
   "controlla.tape":  { at: AT.TAPE, go: ["FX", "→ SELECT로 TAPE"], chips: [man("KNOB 1", "돌리기")],
                        note: "TAPE와 WOW 값은 USB로 알려 주지 않아요. TAPE 페이지에 오면 화면은 확인되니, 노브를 돌려 본 다음 다음을 누르세요." },
+  "controlla.more":      { chips: [ev("PLAY", "누르기", "perf", T.play)], note: "뮤트와 저장은 해 본 다음 완료를 누르세요." },
 };
 /* (a step this table does not know, from a newer manual: its controls, told but not checked) */
 const ruleOf = (s) => RULES[s.key] || { chips: s.targets.map((t) => man(norm(t), verb(norm(t)))) };
@@ -520,11 +640,13 @@ function startRun(s) {
   const r = ruleOf(s);
   const chips = (r.at ? [{ kind: "at", w: r.at, go: r.go ? [].concat(r.go) : null }] : []).concat(r.chips || []).map((c) => ({ ...c, done: false, ts: 0 }));
   run = { key: s.key, rule: r, chips, isGo: chips.length > 0 && chips.every((c) => c.kind === "at" || c.kind === "state"),
-          lanes: chips.some((c) => c.kind === "lane"), at: Date.now(), ok: false, already: false, advance: 0, last: null, why: "" };
+          lanes: chips.some((c) => c.kind === "lane"), need: needOf(chips), probed: false,
+          at: Date.now(), ok: false, already: false, advance: 0, last: null, why: "", pwhy: "" };
   syncChips(Date.now(), false);
   if (run.isGo && complete()) return finishRun(true);
   renderWhere(); renderTodo(); renderStatus();
   if (run.lanes) readGrid();
+  if (run.need) probeRead();
 }
 /* ----------------------------------------------- the DRUM grid as it is: STEP_GET (6, read only) of steps 1..16 */
 const hits = new Map();                     // step index -> its lanes' hits (bit l = lane l), the selected track's
@@ -565,12 +687,76 @@ function laneCheck(i, was) {
   if (complete()) return finishRun(was == null);
   renderTodo(); renderStatus();
 }
+/* ----------------------------------------- the probes: what a step's probe chips read, read, then told */
+function needOf(chips) {
+  const p = chips.filter((c) => c.kind === "probe");
+  if (!p.length) return null;
+  const n = { tracks: false, names: new Set(), steps: new Set(), params: new Map() };
+  for (const { read: r } of p) {
+    if (r.tracks || (r.names && r.names.length)) n.tracks = true;
+    for (const t of r.names || []) n.names.add(t);
+    for (const t of r.steps || []) n.steps.add(t);
+    for (const [t, id] of r.params || []) n.params.set(t + ":" + id, [t, id]);
+  }
+  return n;
+}
+function presetNames(e) {
+  if (!fm.names.has(e)) fm.names.set(e, dev.link.request(C.NAMES, [e], 1500).then((a) => {
+    const out = [];
+    let i = 2;
+    for (let k = 0; k < (a[1] | 0) && i < a.length; k++) { let nm; [nm, i] = readStr(a, i); out.push(nm); }
+    fm.nm[e] = out;
+    return out;
+  }).catch(() => { fm.names.delete(e); return null; }));
+  return fm.names.get(e);
+}
+/* one read at a time; a change meanwhile reads again after it */
+async function probeRead() {
+  if (!run || run.ok || !run.need || !dev.link || !caps.watch) return;
+  if (fm.busy) { fm.again = true; return; }
+  fm.busy = true;
+  const r = run, n = r.need, L = dev.link, q = [];
+  if (n.tracks) q.push(L.request(C.TRACK, [], 900).then((a) => {   // (no argument: it only asks)
+    if (a.length < 2) return;
+    fm.tracks = [];
+    for (let k = 0, o = 2; k < a[1] && o + 5 < a.length; k++, o += 6) fm.tracks.push({ engine: a[o], preset: a[o + 1], mute: a[o + 4], armed: a[o + 5] });
+    dev.sel = a[0];
+    if (fm.tracks[a[0]]) { dev.engine = fm.tracks[a[0]].engine; dev.preset = fm.tracks[a[0]].preset; }
+  }));
+  for (const t of n.steps) for (let i = 0; i < 16; i++) q.push(L.request(C.TRACK_STEP, [t, i], 900).then((a) => {
+    (fm.steps[t] = fm.steps[t] || [])[i] = { n: a[2] | 0, time: a[7] | 0, hit: (a[10] | 0) | ((a[12] & 1) << 7) };
+  }));
+  for (const [t, id] of n.params.values()) q.push(L.request(C.TRACK_PARAM, [t, id], 900).then((a) => {
+    (fm.params[t] = fm.params[t] || {})[id] = v14(a, 2);
+  }));
+  await Promise.allSettled(q);
+  if (n.names.size && fm.tracks && dev.link === L)
+    await Promise.allSettled([...n.names].filter((t) => fm.tracks[t]).map((t) => presetNames(fm.tracks[t].engine)));
+  fm.busy = false;
+  if (run === r) probeCheck();
+  if (fm.again) { fm.again = false; probeRead(); }
+}
+function probeCheck() {
+  if (!run || run.ok || !run.need) return;
+  const first = !run.probed;
+  run.probed = true;
+  syncChips(Date.now(), false);
+  let why = "";
+  for (const c of run.chips) if (c.kind === "probe") {
+    const r = c.test() || {};
+    c.done = !!r.done; c.now = r.now || "";
+    if (r.why && !why) why = r.why;
+  }
+  run.pwhy = why;
+  if (complete()) return finishRun(first);
+  renderTodo(); renderStatus();
+}
 /* can chip c ever be told on this FM-1? */
 function detectable(c) {
   if (!caps.link) return false;
   if (c.kind === "at" || c.kind === "hold") return caps.ui;
   if (c.kind === "ev" || c.kind === "state") return !!caps[c.need];
-  if (c.kind === "lane") return caps.watch;
+  if (c.kind === "lane" || c.kind === "probe") return caps.watch;
   return false;
 }
 /* the screen's chips follow the FM-1: at while it is on that screen, hold once its layer showed in this step */
@@ -599,8 +785,8 @@ function blocker(i, now) {
 function complete() {
   let n = 0;
   for (const c of run.chips) {
-    if (c.kind === "manual" || ((c.kind === "ev" || c.kind === "state" || c.kind === "lane") && !detectable(c))) return false;
-    if ((c.kind === "at" || c.kind === "hold") && !caps.ui) continue;
+    if (c.kind === "manual" || ((c.kind === "ev" || c.kind === "state" || c.kind === "lane" || c.kind === "probe") && !detectable(c))) return false;
+    if (c.soft || ((c.kind === "at" || c.kind === "hold") && !caps.ui)) continue;
     if (c.kind === "at" ? !whereOk(c.w) : !c.done) return false;
     n++;
   }
@@ -643,13 +829,13 @@ function finishRun(already) {
   }
 }
 function renderWhere() {
-  const box = $("where"), r = run.rule, now = ui.known && caps.ui;
+  const box = $("where"), r = run.rule, now = ui.known && caps.ui, at = r.at || r.see;
   const rows = [];
-  if (r.at) {
-    const ok = run.ok || whereOk(r.at);
+  if (at) {
+    const ok = run.ok || whereOk(at);
     const mark = !caps.link || !caps.ui ? "" : ok ? `<span class="mark ok">✓ 지금 여기예요</span>` : `<span class="mark no">아직 아니에요</span>`;
-    rows.push(`<div class="row"><span class="k">이 단계의 화면</span><b>${esc(r.at.label)}</b>${mark}</div>`);
-    rows.push(`<div class="row how"><span class="k">가는 법</span><span>${rich(r.at.how)}</span></div>`);
+    rows.push(`<div class="row"><span class="k">이 단계의 화면</span><b>${esc(at.label)}</b>${mark}</div>`);
+    rows.push(`<div class="row how"><span class="k">가는 법</span><span>${rich(at.how)}</span></div>`);
   } else if (run.chips.some((c) => c.kind !== "manual")) {
     rows.push(`<div class="row"><span class="k">이 단계의 화면</span><span class="any">아무 화면에서나 돼요</span></div>`);
   }
@@ -668,8 +854,9 @@ function renderTodo() {
     if (c.kind === "at" && !c.go) { face = `<span class="loc">${esc(c.w.label)}</span>`; word = "화면"; }
     else if (c.kind === "at") { face = cap(c.go[0]); word = c.go[1] || "누르기"; }
     else if (c.kind === "lane") { face = cap(LANE_KEYS[c.lane]) + `<span class="loc">${esc(c.t)}</span>`; word = c.word + (c.read && !c.done ? ` · ${c.have}/${c.steps.length}` : "") + (c.extra && c.extra.length ? ` · 스텝 ${c.extra.map((k) => k + 1).join("·")} 빼기` : ""); }
+    else if (c.kind === "probe") { face = (c.t ? cap(c.t) : "") + (c.loc ? `<span class="loc">${esc(c.loc)}</span>` : ""); word = c.word + (c.now && !c.done ? ` · ${c.now}` : ""); }
     else { face = cap(c.t); word = c.word; }
-    if (st === "done") word = c.kind === "hold" ? "누른 채로 ✓" : c.kind === "lane" ? c.word + " ✓" : "✓";
+    if (st === "done") word = c.kind === "hold" ? "누른 채로 ✓" : c.kind === "lane" || c.kind === "probe" ? c.word + " ✓" : "✓";
     else if (st === "na") word += " · 확인 불가";
     const sep = k === 0 ? "" : C[k - 1].kind === "hold" ? `<span class="plus">+</span>` : `<span class="plus">→</span>`;
     return `${sep}<span class="chip ${st}">${face}<em>${esc(word)}</em></span>`;
@@ -680,7 +867,8 @@ function renderStatus() {
   const C = run.chips;
   if (!C.length) return setStatus("", "읽어 보고 <b>다음</b>을 누르세요.");
   if (run.ok) {
-    if (run.already) return setStatus("ok", "✓ FM-1이 이미 이 화면에 있어요. 읽어 보고 <b>다음</b>을 누르세요.");
+    if (run.already) return setStatus("ok", run.isGo ? "✓ FM-1이 이미 이 화면에 있어요. 읽어 보고 <b>다음</b>을 누르세요."
+      : "✓ FM-1에 이미 그렇게 돼 있어요. 읽어 보고 <b>다음</b>을 누르세요.");
     return setStatus("ok", "✓ 확인됐어요! 잘했어요." + ($("auto").checked && pos < flat.length - 1 ? " 잠깐 뒤에 다음 단계로 넘어가요." : ""));
   }
   if (!caps.link) return setStatus("", "FM-1을 연결하면 조작을 자동으로 확인해요. 연결하지 않아도 <b>다음</b>으로 따라갈 수 있어요.");
@@ -697,11 +885,15 @@ function renderStatus() {
   let html = away ? `먼저 FM-1을 <b>${esc(atChip.w.label)}</b> 화면으로 옮기세요. 지금은 <b>${esc(here())}</b>이에요.`
     : run.isGo ? "FM-1에서 해 보세요. 화면이 바뀌기를 기다리는 중…" : "FM-1에서 해 보세요. 기다리는 중…";
   if (!away && Date.now() - run.at > 12000) html = "반응이 없나요? 화면이 예시와 비슷해졌다면 <b>다음</b>을 눌러도 돼요.";
-  if (run.why) html += `<span class="why">${esc(run.why)}</span>`;
+  if (run.why || run.pwhy) html += `<span class="why">${esc(run.why || run.pwhy)}</span>`;
   if (run.last) html += `<span class="seen">마지막으로 받은 신호: ${esc(describe(run.last))}</span>`;
   setStatus("", html);
 }
-setInterval(() => { if (run && !run.ok && run.chips.length && caps.link) renderStatus(); }, 2000);
+setInterval(() => {
+  if (!run || run.ok || !run.chips.length || !caps.link) return;
+  renderStatus();
+  if (run.need) probeRead();                // (what the FM-1 doesn't push: a track armed; a push missed)
+}, 2000);
 
 $("prev").onclick = () => go(pos - 1);
 $("next").onclick = next;
@@ -714,7 +906,7 @@ document.addEventListener("keydown", (e) => {
 
 /* ----------------------------------------------------------- the USB link (SysEx, web/EDITOR_PROTOCOL.md) */
 const HDR = [0x7D, 0x46, 0x4C];
-const C = { INFO: 1, DESC: 5, STEP_GET: 6, WATCH: 22, PING: 25, TRACK: 27, SCREEN: 78, SCREEN_DATA: 79 };
+const C = { INFO: 1, DESC: 5, STEP_GET: 6, NAMES: 10, WATCH: 22, PING: 25, TRACK: 27, TRACK_STEP: 30, TRACK_PARAM: 31, SCREEN: 78, SCREEN_DATA: 79 };
 const PUSHES = new Set([23, 24, 26, 32, 40, 41, 42, 43]);
 const WATCH_ALL = 63;                       // bits 0..5: CHANGED/RELOAD/STEP_CHANGED, TRACK_CHANGED, TRANSPORT, PUNCH, MUTATE, UI
 const frame = (cmd, args = []) => [0xF0, ...HDR, cmd & 0x7F, ...args, 0xF7];
@@ -751,7 +943,8 @@ class Link {
     const c = this.cur;
     if (!c || f.cmd !== c.cmd) return false;
     if (f.cmd === C.SCREEN && f.a[0] !== c.args[0]) return false;
-    if (f.cmd === C.DESC && (f.a[0] !== c.args[0] || f.a[1] !== c.args[1])) return false;
+    if ((f.cmd === C.DESC || f.cmd === C.TRACK_STEP || f.cmd === C.TRACK_PARAM) && (f.a[0] !== c.args[0] || f.a[1] !== c.args[1])) return false;
+    if (f.cmd === C.NAMES && f.a[0] !== c.args[0]) return false;
     this.finish(f.a); return true;
   }
   close() {
@@ -835,6 +1028,7 @@ async function open(input, output) {
   store.set("ports", { i: input.name, o: output.name });
   Object.assign(caps, { link: true, watch: false, perf: false, ui: false, notes: true, screen: false });
   ui.known = false; dev.playing = null; dev.sel = null; descCache.clear();
+  Object.assign(fm, { tracks: null, steps: [], params: [], nm: {}, busy: false, again: false }); fm.names.clear();
   let info = null;
   try { info = await dev.link.request(C.INFO, [], 1500); } catch (_) {}
   if (info) {
@@ -855,6 +1049,7 @@ async function open(input, output) {
   $("connect").textContent = "다시 연결";
   renderCaps(); renderWhere(); renderTodo(); renderStatus();
   if (run && run.lanes && !run.ok) readGrid();
+  if (run && run.need && !run.ok) probeRead();
   if (info) screenProbe();
   clearInterval(dev.timer); dev.tick = 0;
   dev.timer = setInterval(keepAlive, 1000);
@@ -954,6 +1149,7 @@ function emit(ev) {
     if (ev.kind === "step" && ev.index < 16) readStep(ev.index);
     else if (ev.kind === "reload") readGrid();               // (another track, a pattern loaded, a clear)
   }
+  if (run && run.need && !run.ok && ["reload", "step", "param", "transport"].includes(ev.kind)) probeRead();
   const hit = onStepEvent(ev);
   log(ev, hit);
   if (ev.kind === "param" && caps.link) nameParam(ev);

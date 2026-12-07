@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drives dist/jiant-live-tutorial.html in Chromium against a simulated FM-1 (a Web MIDI stand-in that answers as
-// JIANT FM's editor protocol does: INFO, DESC, STEP_GET, WATCH, PING, TRACK, SCREEN and the pushes 23 24 26 40 41 42 43).
+// JIANT FM's editor protocol does: INFO, DESC, STEP_GET, NAMES, WATCH, PING, TRACK, TRACK_STEP, TRACK_PARAM, SCREEN and the
+// pushes 23 24 26 40 41 42 43).
 // Push 43 as V10.8.82 sends it (firmware/src/editor.c ed_perf): section, the page's name, 0, the layer. No button, no knob.
 //   node test/run.cjs [--shots DIR]
 const { chromium } = require("playwright");
@@ -21,7 +22,15 @@ function fakeFm1(cfg) {
     open() { this.connection = "open"; return Promise.resolve(this); }, close() { return Promise.resolve(this); },
     addEventListener() {}, removeEventListener() {} };
   const deliver = (bytes) => setTimeout(() => input.onmidimessage && input.onmidimessage({ data: Uint8Array.from(bytes) }), 1);
-  const st = { section: 0, page: "ECOSYSTEM", layer: 0, sel: 0, screenOn: false, watch: 0, eng: [10, 5, 14, 3, 0, 12], hits: new Array(64).fill(0) };
+  const st = { section: 0, page: "ECOSYSTEM", layer: 0, sel: 0, screenOn: false, watch: 0, eng: [10, 5, 14, 3, 0, 12], pre: [0, 0, 0, 0, 0, 0],
+    armed: [0, 0, 0, 0, 0, 0], tr: [0, 1, 2, 3, 4, 5].map(() => Array.from({ length: 64 }, () => ({ n: 0, time: 0, hit: 0 }))),
+    p: [0, 1, 2, 3, 4, 5].map(() => ({ 25: 0, 26: 0, 27: 0 })) };
+  st.tr[1][2] = { n: 1, time: 0, hit: 0 };                                  // (T2's pattern before it is cleared)
+  /* (eng_*.c: a few of each engine's factory sounds, enough for the bonus) */
+  const NAMES = { 0: ["SAW LEAD", "SOFT PAD", "SQR BASS", "PWM STR", "ACID", "SINE KEY", "RAVE", "SUB BASS"], 3: ["BYTEBEAT", "BYTE VAR", "BYTE BENT",
+    "MATH KEYS", "MATH BASS", "MATH PAD", "MATH LEAD", "MATH BELL"], 5: ["CHOIR", "SPEAK"], 10: ["808", "909"], 12: ["TINE EP", "BELL", "FM BASS",
+    "BRASS", "PAD", "MARIMBA", "ORGAN", "PLUCK", "FM LEAD", "SQR LEAD", "FM GROWL", "INIT SINE", "BELL CLOUD"], 14: ["BIRD", "FROG"] };
+  const stepBytes = (x) => [x.n, 0, 0, 0, 0, x.time, 0, 100, x.hit & 127, 0, x.hit >> 7, 100, 1];
   const sent = [];
   /* the screen: rows of literal colours and runs, one frame a row; rows 100..139 reuse a colour by its table slot */
   const hash = (c) => ((c >> 11) * 3 + ((c >> 5) & 63) * 5 + (c & 31) * 7) & 63;
@@ -51,8 +60,11 @@ function fakeFm1(cfg) {
         if (fresh & 4) deliver(frame(40, [0, 0, 0, 0]));                 // (each bit asked anew: the state first)
         if (fresh & 32) deliver(ui43());
       } else if (cmd === 25) deliver(frame(25, [0]));
-      else if (cmd === 27 && !args.length) deliver(frame(27, [st.sel, 6, ...[0, 1, 2, 3, 4, 5].flatMap((t) => [st.eng[t], 0, ...e14(100), 0, 0])]));
-      else if (cmd === 6) { const i = args[0], h = st.hits[i]; deliver(frame(6, [i, 0, 0, 0, 0, 0, 0, 0, 0, h & 127, 0, h >> 7, 100, 1, 0, 0, 0, 0, 0, 0, 0, 0])); }
+      else if (cmd === 27 && !args.length) deliver(frame(27, [st.sel, 6, ...[0, 1, 2, 3, 4, 5].flatMap((t) => [st.eng[t], st.pre[t], ...e14(100), 0, st.armed[t]])]));
+      else if (cmd === 6 && args.length === 1) deliver(frame(6, [args[0], ...stepBytes(st.tr[st.sel][args[0]])]));
+      else if (cmd === 30 && args.length === 2) deliver(frame(30, [args[0], args[1], ...stepBytes(st.tr[args[0]][args[1]])]));
+      else if (cmd === 31 && args.length === 2) deliver(frame(31, [args[0], args[1], ...e14(st.p[args[0]][args[1]] | 0)]));
+      else if (cmd === 10 && args.length === 1) { const n = NAMES[args[0]] || []; deliver(frame(10, [args[0], n.length, ...n.flatMap(s0), ...s0("OSC"), ...s0("-")])); }
       else if (cmd === 5) deliver(frame(5, [args[0], args[1], 0, ...e14(0), ...e14(127), ...e14(64), ...s0(args[1] === 20 ? "CUT" : "P" + args[1]), ...s0("")]));
       else if (cmd === 78 && cfg.screen) {
         const op = args[0];
@@ -68,9 +80,18 @@ function fakeFm1(cfg) {
     hold(layer) { st.layer = UI_LAYERS.indexOf(layer); deliver(ui43()); },                              // (a button held: its layer)
     release() { st.layer = 0; deliver(ui43()); },
     param(scope, id, v) { deliver(frame(23, [scope, id, ...e14(v)])); },
-    reload(engine, preset, track = st.sel) { st.sel = track; st.eng[track] = engine; deliver(frame(24, [engine, preset, track])); },
-    tap(i, lane) { st.hits[i] ^= 1 << lane; deliver(frame(26, [i, st.sel])); },          // (a white key on the DRUM grid, lane picked)
-    clear() { st.hits.fill(0); deliver(frame(24, [st.eng[st.sel], 0, st.sel])); for (let i = 0; i < 16; i++) deliver(frame(26, [i, st.sel])); },
+    reload(engine, preset, track = st.sel) { st.sel = track; st.eng[track] = engine; st.pre[track] = preset; deliver(frame(24, [engine, preset, track])); },
+    tap(i, lane) { st.tr[st.sel][i].hit ^= 1 << lane; deliver(frame(26, [i, st.sel])); },   // (a white key on the DRUM grid, lane picked)
+    clear() { st.tr[st.sel].forEach((x) => Object.assign(x, { n: 0, time: 0, hit: 0 })); deliver(frame(24, [st.eng[st.sel], st.pre[st.sel], st.sel])); for (let i = 0; i < 16; i++) deliver(frame(26, [i, st.sel])); },
+    /* step recording (ui_input.c seq_entry, ent_commit): n notes into step i, then its TIEs */
+    write(i, n, len = 1) {
+      st.tr[st.sel][i] = { n, time: 0, hit: 0 };
+      for (let k = 1; k < len; k++) st.tr[st.sel][(i + k) % 16] = { n: 0, time: 1, hit: 0 };
+      for (let k = 0; k < len; k++) deliver(frame(26, [(i + k) % 16, st.sel]));
+    },
+    clearStep(i) { st.tr[st.sel][i] = { n: 0, time: 0, hit: 0 }; deliver(frame(26, [i, st.sel])); },
+    arm(on) { st.armed[st.sel] = on ? 1 : 0; },                                  // (REC: no push for it; TRACK tells it)
+    scl(id, v) { for (let t = 0; t < 6; t++) if (st.eng[t] !== 10) st.p[t][id] = v; deliver(frame(23, [0, id, ...e14(v)])); },
     step(i) { deliver(frame(26, [i, st.sel])); },
     transport(playing) { deliver(frame(40, [playing, 0, 1, 0])); },
     punch(bits) { deliver(frame(41, [bits & 127, (bits >> 7) & 127, (bits >> 14) & 127, (bits >> 21) & 127, 0])); },
@@ -143,7 +164,7 @@ async function notOk(page, why) { await sleep(70); assert.strictEqual(await isOk
     });
     await check("only read-only commands were sent (TRACK only as a query)", async () => {
       const f = await page.evaluate(() => __fm1.sent.filter((a) => a[0] === 0xF0));
-      for (const a of f) assert.ok([1, 5, 6, 22, 25, 27, 78].includes(a[4]), `sent command ${a[4]}`);
+      for (const a of f) assert.ok([1, 5, 6, 10, 22, 25, 27, 30, 31, 78].includes(a[4]), `sent command ${a[4]}`);
       for (const a of f.filter((a) => a[4] === 6)) assert.strictEqual(a.length, 7, "STEP_GET takes the index alone");
       for (const a of f.filter((a) => a[4] === 27)) assert.strictEqual(a.length, 6, "TRACK with an argument would select a track");
     });
@@ -335,7 +356,9 @@ async function notOk(page, why) { await sleep(70); assert.strictEqual(await isOk
       assert.match(await page.textContent("#note"), /V10\.8\.82 기준/);
     });
     await check("bonus: it is the last chapter", async () => {
-      assert.deepStrictEqual(await page.evaluate(() => [DATA.chapters.at(-1).id, flat.at(-1).key]), ["controlla", "controlla.more"]);
+      assert.deepStrictEqual(await page.evaluate(() => [DATA.chapters.at(-2).id, DATA.chapters.at(-1).id, flat.at(-1).key]),
+        ["controlla", "controlla2", "controlla.more"]);
+      assert.strictEqual(await page.evaluate(() => Object.keys(DATA.shots).includes("pg_tape")), true, "the bonus's own screens not built in");
     });
     await check("bonus: a DRUM-X track (by its engine), not just any track", async () => {
       await fm(page, () => __fm1.reload(5, 0, 1));               // T2: VOICE
@@ -344,7 +367,7 @@ async function notOk(page, why) { await sleep(70); assert.strictEqual(await isOk
       await fm(page, () => __fm1.reload(10, 0, 0));              // T1: DRUM-X
       await waitOk(page);
     });
-    await check("bonus: the tempo counts only near 80", async () => {
+    await check("bonus: the tempo counts only near 78 (75-82)", async () => {
       await goKey(page, "controlla.tempo");
       await fm(page, () => __fm1.hold("GLO"));
       await fm(page, () => __fm1.param(1, 0, 94));
@@ -395,6 +418,95 @@ async function notOk(page, why) { await sleep(70); assert.strictEqual(await isOk
       await waitOk(page);
       await fm(page, () => __fm1.release());
     });
+    await check("bonus 2: T2 by the track ALGORITHM picks", async () => {
+      await goKey(page, "controlla.t2");
+      await notOk(page, "T1 taken as T2");
+      await fm(page, () => __fm1.reload(5, 0, 1));
+      await waitOk(page);
+    });
+    await check("bonus 2: the key read from the FM-1: ROOT D#, SCALE MIN, QUANT WHITE", async () => {
+      await goKey(page, "controlla.key");
+      await sleep(150);
+      assert.match(await page.textContent("#todo"), /ROOT.*D#.*지금 C/);
+      await fm(page, () => { __fm1.scl(25, 3); __fm1.scl(26, 1); __fm1.scl(27, 2); });
+      await notOk(page, "MAJ taken as MIN");
+      await sleep(150);
+      assert.match(await page.textContent("#todo"), /MIN · 지금 MAJ/);
+      await fm(page, () => __fm1.scl(26, 2));
+      await waitOk(page);
+    });
+    await check("bonus 2: the bass by its preset's name (NAMES), on T2", async () => {
+      await goKey(page, "controlla.bass");
+      await sleep(150);
+      assert.match(await page.textContent("#todo"), /이름에 BASS · CHOIR/);
+      await fm(page, () => __fm1.reload(0, 0, 1));               // ANALOG SAW LEAD
+      await notOk(page, "SAW LEAD taken as a bass");
+      await fm(page, () => __fm1.reload(0, 7, 1));               // .. SUB BASS
+      await waitOk(page);
+    });
+    await check("bonus 2: T2 cleared: read, not guessed; a track already empty is done", async () => {
+      await fm(page, () => __fm1.screen("SEQ", "STEP"));
+      await goKey(page, "controlla.bassclear");
+      await notOk(page, "a T2 with a note taken as empty");
+      await fm(page, () => { __fm1.hold("REC"); __fm1.clear(); __fm1.release(); });
+      await page.waitForFunction(() => run.ok && !run.already, null, { timeout: 1500 });
+      await goKey(page, "controlla.bassclear");
+      await page.waitForFunction(() => run.ok && run.already, null, { timeout: 1500 });
+    });
+    await check("bonus 2: the bass notes: REC armed, steps 1 8 11 only, REC off", async () => {
+      await goKey(page, "controlla.bassnotes");
+      await fm(page, () => __fm1.transport(1));
+      await page.waitForFunction(() => /멈춘 상태에서만/.test(document.getElementById("status").textContent), null, { timeout: 1500 });
+      await fm(page, () => __fm1.transport(0));
+      await sleep(150);
+      await fm(page, () => { __fm1.arm(1); __fm1.write(0, 1); __fm1.write(3, 1); __fm1.write(7, 1); __fm1.write(10, 1); });
+      await page.waitForFunction(() => /스텝 4에도 음이 있어요/.test(document.getElementById("status").textContent), null, { timeout: 1500 });
+      assert.strictEqual(await isOk(page), false);
+      await fm(page, () => __fm1.clearStep(3));
+      await sleep(250);
+      assert.strictEqual(await isOk(page), false, "done while REC still armed");
+      assert.match(await page.textContent("#todo"), /T2 스텝 1·8·11쓰기 ✓/);
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "7-bonus-bass.png") });
+      await fm(page, () => __fm1.arm(0));                        // (no push: the 2 s read tells it)
+      await page.waitForFunction(() => run.ok, null, { timeout: 3500 });
+    });
+    await check("bonus 2: the EP on T3, its chords on 1 and 9, long enough", async () => {
+      await goKey(page, "controlla.ep");
+      await fm(page, () => __fm1.reload(12, 1, 2));              // FM6 BELL: not an EP
+      await notOk(page, "BELL taken as an EP");
+      await fm(page, () => __fm1.reload(12, 0, 2));              // TINE EP
+      await waitOk(page);
+      await goKey(page, "controlla.chords");
+      await fm(page, () => { __fm1.arm(1); __fm1.write(0, 4, 8); __fm1.write(8, 1); });
+      await page.waitForFunction(() => /스텝 9은\(는\) 음이 하나예요/.test(document.getElementById("status").textContent), null, { timeout: 1500 });
+      await fm(page, () => __fm1.write(8, 4, 2));
+      await page.waitForFunction(() => /스텝 9의 코드가 짧아요/.test(document.getElementById("status").textContent), null, { timeout: 1500 });
+      assert.strictEqual(await isOk(page), false);
+      await fm(page, () => { __fm1.write(8, 4, 8); __fm1.arm(0); });
+      await page.waitForFunction(() => run.ok, null, { timeout: 3500 });
+    });
+    await check("bonus 2: the filter is T3's EDIT › FILTER KNOB 2 turned down", async () => {
+      await goKey(page, "controlla.filter");
+      await fm(page, () => __fm1.screen("EDIT", "FILTER"));
+      await fm(page, () => __fm1.param(0, 113, 120));
+      await notOk(page, "a cutoff still open counted");
+      await fm(page, () => __fm1.param(0, 114, 40));             // KNOB 3: RES
+      await notOk(page, "RES counted as CUT");
+      await fm(page, () => __fm1.reload(3, 7, 3));               // T4
+      await fm(page, () => __fm1.param(0, 113, 60));
+      await notOk(page, "T4's filter counted for T3");
+      await fm(page, () => __fm1.reload(12, 0, 2));
+      await fm(page, () => __fm1.param(0, 113, 60));
+      await waitOk(page);
+    });
+    await check("bonus 2: the reverb send on FX › SENDS, not the delay", async () => {
+      await goKey(page, "controlla.space");
+      await fm(page, () => __fm1.screen("FX", "SENDS"));
+      await fm(page, () => __fm1.param(0, 35, 30));
+      await notOk(page, "DLY counted as REV");
+      await fm(page, () => __fm1.param(0, 36, 50));
+      await waitOk(page);
+    });
     await check("bonus: TAPE is told by its page, its knobs can't be", async () => {
       await goKey(page, "controlla.tape");
       await fm(page, () => __fm1.screen("FX", "TAPE"));
@@ -407,9 +519,12 @@ async function notOk(page, why) { await sleep(70); assert.strictEqual(await isOk
     await check("still only read-only commands, the grid's reads included", async () => {
       const f = await page.evaluate(() => __fm1.sent.filter((a) => a[0] === 0xF0));
       assert.ok(f.some((a) => a[4] === 6), "no STEP_GET sent");
-      for (const a of f) assert.ok([1, 5, 6, 22, 25, 27, 78].includes(a[4]), `sent command ${a[4]}`);
+      for (const a of f) assert.ok([1, 5, 6, 10, 22, 25, 27, 30, 31, 78].includes(a[4]), `sent command ${a[4]}`);
       for (const a of f.filter((a) => a[4] === 6)) assert.strictEqual(a.length, 7, "STEP_GET takes the index alone");
       for (const a of f.filter((a) => a[4] === 27)) assert.strictEqual(a.length, 6, "TRACK with an argument would select a track");
+      for (const a of f.filter((a) => a[4] === 30 || a[4] === 31)) assert.strictEqual(a.length, 8, "TRACK_STEP / TRACK_PARAM with a value would write it");
+      for (const a of f.filter((a) => a[4] === 10)) assert.strictEqual(a.length, 7, "NAMES takes the engine alone");
+      assert.ok(f.some((a) => a[4] === 30) && f.some((a) => a[4] === 31) && f.some((a) => a[4] === 10), "the probes' reads not sent");
     });
     await check("the monitor names a parameter by DESC", async () => {
       await page.click("#mon summary");
