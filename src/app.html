@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     JIANT FM live tutorial: the JIANT manual's tutorial, checked on a real FM-1 over USB (Web MIDI).
+     The steps, their English words and the reference screens are JIANT's (web/manual: tour.js, tour.en.js, shots/),
+     GPL-3.0-only, Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant). The protocol: JIANT's web/EDITOR_PROTOCOL.md.
+     This page only reads the FM-1: INFO, WATCH, PING, DESC and SCREEN, never a command that changes it.
+     Build: node build.mjs (puts the tutorial's data in at the marker below). -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JIANT FM 실기기 튜토리얼</title>
+<style>
+:root{
+  --bg:#141218;--panel:#1c1a22;--panel2:#24212c;--line:#353141;--text:#ece9f2;--dim:#9b96a8;--faint:#6d687a;
+  --acc:#ffd23f;--ok:#5ee28a;--warn:#ffb347;--err:#ff6b6b;--blue:#7cc4ff;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans);word-break:keep-all;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.brand{font-size:16px;letter-spacing:.01em}
+.brand b{color:var(--acc);font-weight:800;letter-spacing:.06em;margin-right:6px}
+.conn{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.pill{font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.pill::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--faint);margin-right:7px;vertical-align:1px}
+.pill.wait{color:var(--warn)}.pill.wait::before{background:var(--warn)}
+.pill.on{color:var(--ok);border-color:#2f5a3e}.pill.on::before{background:var(--ok)}
+.pill.err{color:var(--err)}.pill.err::before{background:var(--err)}
+.primary{background:var(--acc);color:#16140f;border:0;border-radius:8px;padding:8px 16px;font-weight:700}
+.primary:hover:not(:disabled){filter:brightness(1.07)}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:8px;padding:7px 14px;color:var(--text)}
+.ghost:hover:not(:disabled){background:var(--panel2)}
+.notice{margin:14px 20px 0;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--panel);border-radius:8px}
+.notice.err{border-left-color:var(--err)}
+.notice select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;margin:4px 8px 4px 0;font:inherit;max-width:100%}
+.notice .row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px}
+.grid{display:grid;grid-template-columns:250px minmax(0,1fr) 300px;gap:20px;padding:20px;align-items:start}
+.side,.stage,.screens{min-width:0}
+.side{position:sticky;top:76px;display:grid;gap:14px}
+.prog{display:grid;gap:6px;font-size:12.5px;color:var(--dim)}
+.bar{height:6px;background:var(--panel2);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+#chapters{display:grid;gap:2px}
+.chap{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:transparent;border:0;border-radius:7px;padding:7px 10px;color:var(--dim)}
+.chap:hover{background:var(--panel2);color:var(--text)}
+.chap[aria-current="true"]{background:var(--panel2);color:var(--text);box-shadow:inset 3px 0 0 var(--acc)}
+.chap small{font:12px var(--mono);color:var(--faint);white-space:nowrap}
+.chap.full small{color:var(--ok)}
+.faq summary{cursor:pointer;color:var(--dim);font-size:13.5px;padding:4px 2px}
+.faq div{display:grid;gap:2px;margin-top:6px}
+.faq button{text-align:left;background:transparent;border:0;padding:5px 8px;border-radius:6px;color:var(--dim);font-size:13.5px}
+.faq button:hover{background:var(--panel2);color:var(--text)}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px 28px 22px}
+.crumb{font-size:12.5px;color:var(--dim);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.crumb b{color:var(--acc);font-weight:700}
+h1{font-size:26px;line-height:1.25;margin:8px 0 10px;letter-spacing:-.01em}
+.desc{margin:0 0 20px;color:#d9d5e1;font-size:16px;line-height:1.65;max-width:68ch}
+.cap{display:inline-block;font:700 12px/1 var(--mono);padding:4px 7px 5px;margin:0 1px;border-radius:6px;background:#2d2a37;border:1px solid #4b4659;box-shadow:0 2px 0 #0e0c12;color:#f3f0f8;vertical-align:1px;white-space:nowrap}
+.cap.note{background:#ebe7dc;color:#17151b;border-color:#bdb7a8}
+.todo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);min-height:58px}
+.todo .lbl{font-size:12.5px;color:var(--dim);margin-right:4px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:9px;border:1.5px solid var(--line);background:var(--panel)}
+.chip .cap{font-size:14px;padding:6px 9px 7px}
+.chip em{font-style:normal;font-size:13px;color:var(--dim)}
+.chip.wait{border-color:var(--acc);animation:pulse 1.6s ease-in-out infinite}
+.chip.done{border-color:var(--ok);background:#1b2a21}
+.chip.done em{color:var(--ok)}
+.chip.na{border-style:dashed}
+.plus{color:var(--faint);font-weight:700}
+@keyframes pulse{50%{box-shadow:0 0 0 4px rgba(255,210,63,.15)}}
+@media (prefers-reduced-motion:reduce){.chip.wait{animation:none}}
+.status{margin:12px 2px 0;min-height:48px;color:var(--dim);font-size:14.5px}
+.status.ok{color:var(--ok)}
+.status .seen{display:block;margin-top:3px;font:12.5px var(--mono);color:var(--faint)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.auto{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:6px;cursor:pointer}
+.screens{position:sticky;top:76px;display:grid;gap:14px}
+.scr{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.scr canvas,.scr img{display:block;width:100%;aspect-ratio:1;border-radius:6px;background:#000;image-rendering:pixelated}
+.scr figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);margin-top:8px}
+.scr figcaption label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.scr .wait{position:relative}
+.scr .waitmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--faint);font-size:13px}
+.help{font-size:13px;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.help summary{cursor:pointer;color:var(--text)}
+.help ol,.help ul{padding-left:18px;margin:8px 0}
+.help li{margin:4px 0}
+.monitor{padding:0 20px 20px}
+.monitor details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px}
+.monitor summary{cursor:pointer;color:var(--dim)}
+.montools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 6px;font-size:13px;color:var(--dim)}
+.caps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.caps span{font:12px var(--mono);padding:3px 8px;border-radius:6px;border:1px solid var(--line);color:var(--faint)}
+.caps span.yes{color:var(--ok);border-color:#2f5a3e}
+#log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;font:12.5px/1.6 var(--mono)}
+#log li{display:flex;gap:12px;border-top:1px solid #24212c;padding:2px 0}
+#log time{color:var(--faint);flex:none}
+#log .k{flex:none;width:76px;color:var(--blue)}
+#log .raw{color:var(--faint);word-break:break-all}
+#log li.hit .k{color:var(--ok)}
+footer{padding:4px 20px 28px;color:var(--faint);font-size:12px}
+footer a{color:var(--dim)}
+@media (max-width:1120px){.grid{grid-template-columns:220px minmax(0,1fr)}.screens{grid-column:1/-1;position:static;grid-template-columns:repeat(auto-fit,minmax(220px,300px))}}
+@media (max-width:760px){.grid{grid-template-columns:1fr;padding:12px;gap:12px}.stage{order:-2}.screens{order:-1}.nav .auto{order:3;flex-basis:100%}.side{position:static}.brand{font-size:14px}.stage{padding:18px}#chapters{grid-template-columns:1fr 1fr}.top{padding:10px 12px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>JIANT FM</b>실기기 튜토리얼</div>
+  <div class="conn">
+    <span id="pill" class="pill">연결 안 됨</span>
+    <button id="connect" class="primary" type="button">FM-1 연결</button>
+  </div>
+</header>
+<div id="notice" class="notice" hidden></div>
+
+<main class="grid">
+  <aside class="side">
+    <div class="prog"><div class="bar"><i id="progbar"></i></div><span id="progtxt"></span></div>
+    <nav id="chapters" aria-label="챕터"></nav>
+    <details class="faq"><summary>자주 묻는 질문 (영어)</summary><div id="questions"></div></details>
+    <button id="restart" class="ghost" type="button">처음부터 다시</button>
+  </aside>
+
+  <section class="stage" aria-labelledby="title">
+    <div class="crumb"><span id="crumb"></span><span id="count"></span></div>
+    <h1 id="title"></h1>
+    <p id="desc" class="desc"></p>
+    <div id="todo" class="todo"></div>
+    <div id="status" class="status" aria-live="polite"></div>
+    <div class="nav">
+      <button id="prev" class="ghost" type="button">← 이전</button>
+      <label class="auto"><input type="checkbox" id="auto" checked> 확인되면 자동으로 다음 단계</label>
+      <button id="next" class="primary" type="button">다음 →</button>
+    </div>
+  </section>
+
+  <aside class="screens">
+    <figure class="scr" id="livefig" hidden>
+      <div class="wait"><canvas id="scr" width="240" height="240"></canvas><div class="waitmsg" id="scrwait">FM-1 화면을 기다리는 중…</div></div>
+      <figcaption><span>FM-1 화면 · 실시간</span><label><input type="checkbox" id="mirror" checked> 켜기</label></figcaption>
+    </figure>
+    <figure class="scr" id="reffig">
+      <img id="ref" alt="이 단계에서 FM-1에 보일 화면의 예시">
+      <figcaption><span>예시 화면 (매뉴얼)</span></figcaption>
+    </figure>
+    <details class="help" id="help">
+      <summary>사용법</summary>
+      <ol>
+        <li>PC의 <b>Chrome</b>이나 <b>Edge</b>에서 이 파일을 여세요. 안드로이드 Chrome도 OTG 케이블로 돼요.</li>
+        <li>FM-1을 USB <b>데이터</b> 케이블로 연결하고 <b>FM-1 연결</b>을 누르세요.</li>
+        <li>브라우저가 MIDI 권한을 물으면 <b>허용</b>하세요. SysEx 권한이 있어야 FM-1과 대화할 수 있어요.</li>
+        <li>각 단계에서 FM-1을 직접 조작하면, 페이지가 USB로 보고 확인해요.</li>
+      </ol>
+      <ul>
+        <li>버튼 인식에는 버튼 정보를 보내는 JIANT FM(V10.8.33 이상)이 필요해요. 이전 버전에서는 노브, 재생, 건반만 확인하고, 나머지는 <b>다음</b>으로 넘어가요.</li>
+        <li>건반 인식은 MENU › CONTROL › MIDI OUT이 <b>KEYS</b>(기본값)나 <b>ALL</b>일 때 돼요.</li>
+        <li>Windows에서는 다른 프로그램(DAW, JIANT Studio 등)이 FM-1의 MIDI 포트를 쓰고 있으면 연결이 안 될 수 있어요.</li>
+        <li>이 페이지는 FM-1의 상태를 <b>읽기만</b> 해요. 설정이나 곡을 바꾸는 명령은 보내지 않아요.</li>
+      </ul>
+    </details>
+  </aside>
+</main>
+
+<section class="monitor">
+  <details id="mon">
+    <summary>신호 모니터 <span id="moncount"></span></summary>
+    <div class="caps" id="caps"></div>
+    <div class="montools">
+      <label><input type="checkbox" id="raw"> 원본 바이트 보기</label>
+      <button id="copylog" class="ghost" type="button">로그 복사</button>
+      <button id="clearlog" class="ghost" type="button">지우기</button>
+      <span id="copied"></span>
+    </div>
+    <ol id="log"></ol>
+  </details>
+</section>
+
+<footer>
+  튜토리얼의 단계, 영어 문장, 예시 화면: <a href="https://github.com/juanjiant-bit/JIANT" target="_blank" rel="noopener">JIANT</a>
+  (Juan Jiant, GPL-3.0-only) 매뉴얼에서 가져왔어요. 이 페이지도 GPL-3.0-only입니다. <span id="source"></span>
+</footer>
+
+<script>
+"use strict";
+const DATA = /*__TOUR_DATA__*/null;
+
+/* ------------------------------------------------------------------------------------------- the steps */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const NOTE_RE = /^([A-G])(#?)(-?\d)$/;
+const cap = (t) => `<kbd class="cap${NOTE_RE.test(t) ? " note" : ""}">${esc(t.replace("OCT-", "OCT−"))}</kbd>`;
+const rich = (s) => esc(s).replace(/\[([^\]]+)\]/g, (m, t) => cap(t));
+// (the manual's own words talk about its drawing; on this page the FM-1 itself is the drawing)
+const OVERRIDE = {
+  "welcome.how": { t: "How it works", d: "At each step this page names what to do on your FM-1 and listens to it over USB: when it sees you did it, the step is done and the next one comes. Try it now: turn the [SELECT] knob. When a step says \"hold A and touch B\", keep A down while you touch B." },
+};
+const flat = [];
+DATA.chapters.forEach((c, ci) => c.steps.forEach((s, si) => flat.push({ ...s, ...(OVERRIDE[s.key] || {}), ci, si })));
+
+/* ------------------------------------------------------------------------------- the FM-1's controls */
+const UI_SECTIONS = ["HOME", "EDIT", "SEQ", "FX", "GLO", "ENV", "LFO", "SCL", "ARP", "SAVE"];
+const UI_LAYERS = ["", "FX", "GLO", "SCL", "EDIT", "SEQ", "REC", "SAVE", "MACRO"];
+const UI_BUTTONS = ["FX", "SCL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"];
+const BUTTONS = new Set(UI_BUTTONS);
+const KNOBS = new Set(["MASTER", "SELECT", "PRESETS", "ALGORITHM", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"]);
+const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const norm = (s) => String(s).replace(/−/g, "-").trim().toUpperCase();
+const noteName = (n) => NAMES[n % 12] + (Math.floor(n / 12) - 1);
+const layerOf = (t) => (t === "LFO" ? "MACRO" : t);           // (LFO held: the macro layer)
+
+/* what the device can tell, learned from WATCH's reply and from what it sends */
+const caps = { link: false, watch: false, perf: false, ui: false, notes: false, screen: false };
+function detectable(t, combo) {
+  t = norm(t);
+  if (BUTTONS.has(t)) return caps.ui || (t === "PLAY" && caps.perf);
+  if (KNOBS.has(t)) return caps.watch || caps.ui;
+  if (NOTE_RE.test(t)) return combo ? caps.watch || caps.ui : caps.notes || caps.watch;
+  return false;
+}
+const SEEN_BY_KNOB = new Set(["param", "reload", "step", "mutate", "cc"]);
+/* does event ev show the control t was used? (combo: t is the key touched while another control is held) */
+function matches(t, ev, combo) {
+  t = norm(t);
+  if (ev.initial) return false;
+  if (BUTTONS.has(t)) {
+    if (ev.kind === "button") return ev.name === t && !ev.up;  // (a press; a release may end a hold of the step before)
+    if (t === "PLAY" && ev.kind === "transport") return true;
+    if (t === "REC" && ev.kind === "ui") return ev.layer === "REC" && ev.prevLayer !== "REC";
+    return false;
+  }
+  if (KNOBS.has(t)) return SEEN_BY_KNOB.has(ev.kind) || (ev.kind === "ui" && !ev.byButton);
+  const m = NOTE_RE.exec(t);
+  if (m) {
+    const pc = (PC[m[1]] + (m[2] ? 1 : 0)) % 12;
+    if (ev.kind === "note") return ev.note % 12 === pc;        // (any octave: OCT moves the keys)
+    if (combo) return ["param", "reload", "step", "punch", "mutate", "transport"].includes(ev.kind) || (ev.kind === "ui" && !ev.byButton);
+    return ev.kind === "step";                                 // (step recording writes the key into a step)
+  }
+  return false;
+}
+function verb(t) {
+  t = norm(t);
+  if (BUTTONS.has(t)) return "누르기";
+  if (KNOBS.has(t)) return "돌리기";
+  if (NOTE_RE.test(t)) return "건반";
+  return "";
+}
+
+/* ------------------------------------------------------------------------------- where you are */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("jlt." + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem("jlt." + k, JSON.stringify(v)); } catch (_) {} },
+};
+let pos = Math.max(0, Math.min(flat.length - 1, store.get("pos", 0) | 0));
+const done = new Set(store.get("done", []));
+$("auto").checked = store.get("auto", true);
+let run = null;
+
+function show(i) {
+  pos = Math.max(0, Math.min(flat.length - 1, i));
+  store.set("pos", pos);
+  const s = flat[pos], c = DATA.chapters[s.ci];
+  $("crumb").innerHTML = `<b>${esc(c.t)}</b> · ${s.si + 1} / ${c.steps.length}`;
+  $("count").textContent = `전체 ${pos + 1} / ${flat.length}`;
+  $("title").textContent = s.t;
+  $("desc").innerHTML = rich(s.d);
+  const shot = DATA.shots[s.shot];
+  $("reffig").hidden = !shot;
+  if (shot) $("ref").src = shot;
+  $("prev").disabled = pos === 0;
+  $("next").textContent = pos === flat.length - 1 ? "완료" : "다음 →";
+  startRun(s);
+  renderNav();
+}
+function go(i) { if (run) clearTimeout(run.advance); show(i); }
+function next() {
+  if (run) clearTimeout(run.advance);
+  markDone(flat[pos].key);
+  if (pos < flat.length - 1) show(pos + 1);
+  else { renderNav(); setStatus("ok", "🎉 튜토리얼을 모두 마쳤어요! 이제 JIANT FM 전체를 다뤄 봤어요. 아무 챕터로나 다시 돌아갈 수 있어요."); }
+}
+function markDone(key) { if (!done.has(key)) { done.add(key); store.set("done", [...done]); } }
+
+function renderNav() {
+  const cur = flat[pos];
+  $("chapters").replaceChildren(...DATA.chapters.map((c, ci) => {
+    const b = document.createElement("button");
+    const n = c.steps.filter((s) => done.has(s.key)).length;
+    b.type = "button"; b.className = "chap" + (n === c.steps.length ? " full" : "");
+    b.setAttribute("aria-current", String(ci === cur.ci));
+    b.innerHTML = `<span>${esc(c.t)}</span><small>${n}/${c.steps.length}</small>`;
+    b.title = c.d;
+    b.onclick = () => go(flat.findIndex((s) => s.ci === ci));
+    return b;
+  }));
+  const pct = Math.round(100 * done.size / flat.length);
+  $("progbar").style.width = pct + "%";
+  $("progtxt").textContent = `진행 ${done.size} / ${flat.length} 단계 (${pct}%)`;
+}
+$("questions").replaceChildren(...DATA.questions.map((q) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = q.q;
+  b.onclick = () => { const i = flat.findIndex((s) => s.key === q.go); if (i >= 0) go(i); };
+  return b;
+}));
+
+/* ------------------------------------------------------------------------- a step, watched on the FM-1 */
+function startRun(s) {
+  if (run) clearTimeout(run.advance);
+  const targets = s.targets.map(norm);
+  run = { key: s.key, targets, combo: targets.length > 1, got: targets.map(() => false), at: Date.now(), ok: false,
+          bAt: 0, aAt: 0, advance: 0, last: null, misses: 0 };
+  renderTodo(); renderStatus();
+}
+/* the hold of a combo is shown by the button's own press, by the layer it opens, or by the button still held */
+function holdShown(a) {
+  if (!detectable(a, false)) return true;
+  if (held.has(a)) return true;
+  if (ui.layer && ui.layer === layerOf(a)) return true;
+  return run.got[0] && Date.now() - run.aAt < 6000;
+}
+function onStepEvent(ev) {
+  if (!run || run.ok || ev.initial) return false;
+  const T = run.targets;
+  if (!T.length) return false;
+  let hit = false;
+  if (run.combo) {
+    const [a, b] = T, now = Date.now();
+    const isHold = (ev.kind === "button" && ev.name === a) || (ev.kind === "ui" && ev.layer && ev.layer === layerOf(a) && ev.prevLayer !== ev.layer);
+    if (isHold) {
+      hit = true;
+      if (ev.kind === "button" && ev.up) {                      // (a hold told only at its release, just after the key: the combo)
+        if (run.bAt && now - run.bAt < 6000) return finishRun(), true;
+      } else { run.got[0] = true; run.aAt = now; }
+    } else if (matches(b, ev, true)) {
+      hit = true;
+      if (holdShown(a)) return finishRun(), true;               // (the key while the hold is down)
+      run.bAt = now;                                            // (else not yet: the hold may still be told at its release)
+    }
+  } else if (matches(T[0], ev, false)) { run.got[0] = true; return finishRun(), true; }
+  if (!hit) { run.last = ev; run.misses++; }
+  renderTodo(); renderStatus();
+  return hit;
+}
+function finishRun() {
+  run.ok = true; run.got = run.got.map(() => true);
+  markDone(run.key);
+  renderTodo(); renderStatus(); renderNav();
+  if ($("auto").checked && pos < flat.length - 1) {
+    const at = pos;
+    run.advance = setTimeout(() => { if (pos === at) show(pos + 1); }, 1700);
+  }
+}
+function renderTodo() {
+  const box = $("todo"), T = run.targets;
+  if (!T.length) { box.innerHTML = `<span class="lbl">읽기 단계예요. 조작할 것은 없어요.</span>`; return; }
+  const chip = (t, k, combo) => {
+    const st = run.got[k] ? "done" : !caps.link ? "" : !detectable(t, combo && k > 0) ? "na" : (k === 0 || run.got[0] || !detectable(T[0], false)) ? "wait" : "";
+    const word = run.got[k] ? "✓" : (combo && k === 0 ? "누른 채로" : verb(t)) + (st === "na" ? " · 확인 불가" : "");
+    return `<span class="chip ${st}">${cap(t)}<em>${word}</em></span>`;
+  };
+  box.innerHTML = `<span class="lbl">FM-1에서:</span>` + (run.combo ? chip(T[0], 0, true) + `<span class="plus">+</span>` + chip(T[1], 1, true) : chip(T[0], 0, false));
+}
+function setStatus(kind, html) { const el = $("status"); el.className = "status" + (kind ? " " + kind : ""); el.innerHTML = html; }
+function renderStatus() {
+  const T = run.targets;
+  if (!T.length) return setStatus("", "읽어 보고 <b>다음</b>을 누르세요.");
+  if (run.ok) return setStatus("ok", "✓ 확인됐어요! 잘했어요." + ($("auto").checked && pos < flat.length - 1 ? " 잠깐 뒤에 다음 단계로 넘어가요." : ""));
+  if (!caps.link) return setStatus("", "FM-1을 연결하면 조작을 자동으로 확인해요. 연결하지 않아도 <b>다음</b>으로 따라갈 수 있어요.");
+  const can = T.some((t, k) => detectable(t, run.combo && k > 0));
+  if (!can) return setStatus("", "이 조작은 USB로 확인할 수 없어요. FM-1에서 해 본 다음 <b>다음</b>을 누르세요.");
+  let html = "FM-1에서 해 보세요. 기다리는 중…";
+  if (Date.now() - run.at > 12000) html = "반응이 없나요? 화면이 예시와 비슷해졌다면 <b>다음</b>을 눌러도 돼요.";
+  if (run.last) html += `<span class="seen">마지막으로 받은 신호: ${esc(describe(run.last))}</span>`;
+  setStatus("", html);
+}
+setInterval(() => { if (run && !run.ok && run.targets.length && caps.link) renderStatus(); }, 2000);
+
+$("prev").onclick = () => go(pos - 1);
+$("next").onclick = next;
+$("restart").onclick = () => { if (confirm("진행 기록을 지우고 처음부터 시작할까요?")) { done.clear(); store.set("done", []); go(0); } };
+$("auto").onchange = () => { store.set("auto", $("auto").checked); renderStatus(); };
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input,select,textarea") || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === "ArrowRight") next(); else if (e.key === "ArrowLeft" && pos > 0) go(pos - 1);
+});
+
+/* ----------------------------------------------------------- the USB link (SysEx, web/EDITOR_PROTOCOL.md) */
+const HDR = [0x7D, 0x46, 0x4C];
+const C = { INFO: 1, DESC: 5, WATCH: 22, PING: 25, SCREEN: 78, SCREEN_DATA: 79 };
+const PUSHES = new Set([23, 24, 26, 32, 40, 41, 42, 43]);
+const WATCH_ALL = 63;                       // bits 0..5: CHANGED/RELOAD/STEP_CHANGED, TRACK_CHANGED, TRANSPORT, PUNCH, MUTATE, UI
+const frame = (cmd, args = []) => [0xF0, ...HDR, cmd & 0x7F, ...args, 0xF7];
+function unframe(d) {
+  if (d.length < 6 || d[0] !== 0xF0 || d[d.length - 1] !== 0xF7 || d[1] !== HDR[0] || d[2] !== HDR[1] || d[3] !== HDR[2]) return null;
+  return { cmd: d[4], a: Array.from(d.slice(5, d.length - 1)) };
+}
+const v14 = (a, i) => ((a[i] | 0) | ((a[i + 1] | 0) << 7)) - 8192;
+function readStr(a, i) { let s = ""; while (i < a.length && a[i]) s += String.fromCharCode(a[i++]); return [s, i + 1]; }
+const hex = (d) => Array.from(d, (b) => b.toString(16).padStart(2, "0")).join(" ");
+
+/* one request at a time; the device answers each with the same command, in order */
+class Link {
+  constructor(out) { this.out = out; this.q = []; this.cur = null; this.closed = false; }
+  get load() { return this.q.length + (this.cur ? 1 : 0); }
+  request(cmd, args = [], timeout = 800) {
+    if (this.closed) return Promise.reject(new Error("closed"));
+    return new Promise((res, rej) => { this.q.push({ cmd, args, res, rej, timeout }); this.pump(); });
+  }
+  pump() {
+    if (this.cur || !this.q.length || this.closed) return;
+    const c = this.cur = this.q.shift();
+    try { this.out.send(frame(c.cmd, c.args)); } catch (e) { this.cur = null; c.rej(e); this.pump(); return; }
+    c.timer = setTimeout(() => this.finish(null, new Error("timeout")), c.timeout);
+  }
+  finish(a, err) {
+    const c = this.cur;
+    if (!c) return;
+    clearTimeout(c.timer); this.cur = null;
+    if (err) c.rej(err); else c.res(a);
+    this.pump();
+  }
+  reply(f) {
+    const c = this.cur;
+    if (!c || f.cmd !== c.cmd) return false;
+    if (f.cmd === C.SCREEN && f.a[0] !== c.args[0]) return false;
+    if (f.cmd === C.DESC && (f.a[0] !== c.args[0] || f.a[1] !== c.args[1])) return false;
+    this.finish(f.a); return true;
+  }
+  close() {
+    this.closed = true;
+    for (const c of [this.cur, ...this.q]) if (c) { clearTimeout(c.timer); c.rej(new Error("closed")); }
+    this.cur = null; this.q = [];
+  }
+}
+
+const dev = { access: null, input: null, output: null, link: null, version: "", timer: 0, tick: 0, engine: -1, playing: null, wantPorts: null };
+const ui = { known: false, section: -1, page: "", layer: "", knobs: [] };
+const held = new Set();
+const descCache = new Map();
+
+function setPill(kind, text) { const p = $("pill"); p.className = "pill" + (kind ? " " + kind : ""); p.textContent = text; }
+function notice(html, kind) { const n = $("notice"); n.hidden = !html; n.className = "notice" + (kind ? " " + kind : ""); n.innerHTML = html || ""; }
+
+const PORT_RX = /fm-?1|jiant|felucca|m-?vave/i;
+async function connect() {
+  if (!navigator.requestMIDIAccess) {
+    notice("이 브라우저는 Web MIDI를 지원하지 않아요. PC의 <b>Chrome</b>이나 <b>Edge</b>에서 열어 주세요. 아이폰과 아이패드는 지원하지 않아요.", "err");
+    setPill("err", "지원하지 않는 브라우저"); return;
+  }
+  setPill("wait", "MIDI 권한 요청 중…");
+  try { dev.access = dev.access || await navigator.requestMIDIAccess({ sysex: true }); }
+  catch (e) {
+    notice("MIDI 권한이 거부됐어요. 주소창 왼쪽의 사이트 설정에서 <b>MIDI 기기 제어</b>를 허용한 다음 다시 눌러 주세요.", "err");
+    setPill("err", "권한 없음"); return;
+  }
+  dev.access.onstatechange = onPortChange;
+  choosePorts();
+}
+function choosePorts() {
+  const ins = [...dev.access.inputs.values()], outs = [...dev.access.outputs.values()];
+  const want = dev.wantPorts || store.get("ports", null);
+  let i = (want && ins.find((p) => p.name === want.i)) || ins.find((p) => PORT_RX.test(p.name || "")) || (ins.length === 1 ? ins[0] : null);
+  let o = (want && outs.find((p) => p.name === want.o)) || outs.find((p) => PORT_RX.test(p.name || "")) || (outs.length === 1 ? outs[0] : null);
+  if (!ins.length || !outs.length) {
+    setPill("err", "FM-1을 찾지 못함");
+    notice("MIDI 장치가 보이지 않아요. FM-1을 USB <b>데이터</b> 케이블로 연결하고 켜 두세요. 연결되면 자동으로 이어져요.", "err");
+    return;
+  }
+  if (!i || !o) {
+    setPill("wait", "포트를 골라 주세요");
+    const opt = (ps) => ps.map((p, k) => `<option value="${k}">${esc(p.name || p.id)}</option>`).join("");
+    notice(`FM-1이 어느 MIDI 포트인지 모르겠어요. 골라 주세요.
+      <div class="row"><label>입력 <select id="selIn">${opt(ins)}</select></label>
+      <label>출력 <select id="selOut">${opt(outs)}</select></label>
+      <button class="primary" type="button" id="usePorts">이 포트로 연결</button></div>`);
+    $("usePorts").onclick = () => { const a = ins[$("selIn").value], b = outs[$("selOut").value]; dev.wantPorts = { i: a.name, o: b.name }; open(a, b); };
+    return;
+  }
+  open(i, o);
+}
+function onPortChange(e) {
+  const p = e.port;
+  if (dev.input && (p === dev.input || p === dev.output) && p.state === "disconnected") {
+    closeLink(); setPill("err", "연결이 끊김");
+    notice("FM-1 연결이 끊겼어요. 다시 꽂으면 자동으로 이어져요.");
+    $("scrwait").hidden = false; $("scrwait").textContent = "연결이 끊겼어요";
+    caps.link = false; renderTodo(); renderStatus(); renderCaps();
+  } else if (p.state === "connected" && !dev.link && dev.access && (PORT_RX.test(p.name || "") || (dev.wantPorts && (p.name === dev.wantPorts.i || p.name === dev.wantPorts.o)))) {
+    clearTimeout(dev.retry); dev.retry = setTimeout(choosePorts, 400);
+  }
+}
+function closeLink() {
+  clearInterval(dev.timer);
+  if (dev.link) dev.link.close();
+  if (dev.input) dev.input.onmidimessage = null;
+  dev.link = null; dev.input = null; dev.output = null;
+  screenOff(false);
+}
+async function open(input, output) {
+  closeLink();
+  notice("");
+  setPill("wait", "FM-1과 연결 중…");
+  try { await input.open(); await output.open(); }
+  catch (e) { setPill("err", "포트를 열 수 없음"); notice("MIDI 포트를 열 수 없어요. 다른 프로그램(DAW, JIANT Studio 등)이 FM-1을 쓰고 있다면 닫고 다시 시도해 주세요.", "err"); return; }
+  dev.input = input; dev.output = output; dev.link = new Link(output);
+  input.onmidimessage = onMidi;
+  store.set("ports", { i: input.name, o: output.name });
+  Object.assign(caps, { link: true, watch: false, perf: false, ui: false, notes: true, screen: false });
+  ui.known = false; held.clear(); dev.playing = null; descCache.clear();
+  let info = null;
+  try { info = await dev.link.request(C.INFO, [], 1500); } catch (_) {}
+  if (info) {
+    [dev.version] = readStr(info, 0);
+    log({ kind: "info", text: `INFO ${dev.version}` });
+  } else {
+    dev.version = "";
+    notice("FM-1이 SysEx에 답하지 않아요. <b>JIANT FM</b> 펌웨어가 맞는지, 포트가 맞는지 확인해 주세요. 지금은 건반만 확인할 수 있어요.");
+  }
+  await watch();
+  setPill("on", dev.version ? `연결됨 · ${dev.version}` : `연결됨 · ${input.name}`);
+  $("connect").textContent = "다시 연결";
+  renderCaps(); renderTodo(); renderStatus();
+  if (info) screenProbe();
+  clearInterval(dev.timer); dev.tick = 0;
+  dev.timer = setInterval(keepAlive, 1000);
+}
+async function watch() {
+  try {
+    const r = await dev.link.request(C.WATCH, [WATCH_ALL], 900);
+    const bits = r[0] | 0;
+    caps.watch = caps.watch || !!(bits & 1);
+    caps.perf = caps.perf || !!(bits & 4);
+    caps.ui = caps.ui || !!(bits & 32);
+  } catch (_) {}
+}
+/* WATCH ends 3 s after the last request and SCREEN 4 s after: a PING a second, WATCH again every 5 s
+   (another tool's WATCH 0 would end it), SCREEN 2 while the mirror is on */
+function keepAlive() {
+  const L = dev.link;
+  if (!L || L.load > 3) return;
+  dev.tick++;
+  if (dev.tick % 5 === 0) L.request(C.WATCH, [WATCH_ALL], 800).then((r) => { if (r[0] & 32) caps.ui = true; }).catch(() => {});
+  else L.request(C.PING, [], 800).catch(() => {});
+  if (scr.on) L.request(C.SCREEN, [2], 800).then((a) => { if (scr.on && !a[2]) L.request(C.SCREEN, [1], 800).catch(() => {}); }).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !dev.link) return;
+  dev.link.request(C.WATCH, [WATCH_ALL], 800).catch(() => {});
+  if (scr.on) dev.link.request(C.SCREEN, [1], 800).catch(() => {});
+});
+addEventListener("pagehide", () => { try { if (dev.output) { dev.output.send(frame(C.WATCH, [0])); if (scr.on) dev.output.send(frame(C.SCREEN, [4])); } } catch (_) {} });
+$("connect").onclick = () => { dev.wantPorts = null; if (dev.access) choosePorts(); else connect(); };
+
+/* ------------------------------------------------------------------------- what comes in from the FM-1 */
+function onMidi(e) {
+  const d = e.data;
+  if (!d || !d.length) return;
+  const st = d[0];
+  if (st === 0xF0) {
+    const f = unframe(d);
+    if (!f) return;
+    if (f.cmd === C.SCREEN_DATA) { onScreenData(f.a); return; }
+    if (PUSHES.has(f.cmd)) { onPush(f, d); return; }
+    dev.link && dev.link.reply(f);
+    return;
+  }
+  if (st === 0xFA || st === 0xFB) return emitTransport(1, d);   // (MIDI OUT CLOCK: start, continue, stop)
+  if (st === 0xFC) return emitTransport(0, d);
+  const hi = st & 0xF0;
+  if (hi === 0x90 && d[2] > 0) emit({ kind: "note", note: d[1], vel: d[2], ch: st & 15, raw: d });
+  else if (hi === 0xB0) emit({ kind: "cc", cc: d[1], v: d[2], ch: st & 15, raw: d });
+}
+function emitTransport(playing, raw) {
+  const was = dev.playing;
+  dev.playing = playing;
+  if (was == null || was === playing) return;                 // (the first one tells the state; beats change nothing)
+  emit({ kind: "transport", playing, raw });
+}
+function onPush(f, raw) {
+  const a = f.a;
+  switch (f.cmd) {
+    case 23: caps.watch = true; return emit({ kind: "param", scope: a[0], id: a[1], v: v14(a, 2), raw });
+    case 32: caps.watch = true; return emit({ kind: "param", scope: 0, track: a[0], id: a[1], v: v14(a, 2), raw });
+    case 24: caps.watch = true; dev.engine = a[0]; return emit({ kind: "reload", engine: a[0], preset: a[1], track: a[2], raw });
+    case 26: caps.watch = true; return emit({ kind: "step", index: a[0], track: a[1], raw });
+    case 40: caps.perf = true; return emitTransport(a[0] ? 1 : 0, raw);
+    case 41: caps.perf = true; return emit({ kind: "punch", bits: a[0] | a[1] << 7 | a[2] << 14 | a[3] << 21, raw });
+    case 42: caps.perf = true; return emit({ kind: "mutate", track: a[0], raw });
+    case 43: {
+      if (!caps.ui) { caps.ui = true; renderCaps(); renderTodo(); renderStatus(); }
+      let i = 1, page;
+      [page, i] = readStr(a, i);
+      const layer = UI_LAYERS[a[i]] || "", button = a[i + 1]; i += 2;
+      const knobs = [];
+      for (let k = 0; k < 4 && i < a.length; k++) { let s; [s, i] = readStr(a, i); knobs.push(s); }
+      const first = !ui.known;
+      const changed = first || ui.page !== page || ui.section !== a[0] || ui.layer !== layer;
+      const prev = { section: ui.section, page: ui.page, layer: ui.layer };
+      Object.assign(ui, { known: true, section: a[0], page, layer, knobs });
+      let byButton = "";
+      if (button != null && button !== 127) {
+        const name = UI_BUTTONS[button & 63] || `#${button & 63}`, up = !!(button & 64);
+        if (up) held.delete(name); else held.add(name);
+        byButton = name;
+        emit({ kind: "button", name, up, raw });
+      }
+      if (changed) emit({ kind: "ui", section: UI_SECTIONS[a[0]] || `#${a[0]}`, page, layer, prevLayer: prev.layer, knobs, byButton, initial: first, raw: byButton ? null : raw });
+      return;
+    }
+  }
+}
+function emit(ev) {
+  ev.t = Date.now();
+  const hit = onStepEvent(ev);
+  log(ev, hit);
+  if (ev.kind === "param" && caps.link) nameParam(ev);
+}
+function describe(ev) {
+  switch (ev.kind) {
+    case "button": return `버튼 ${ev.name} ${ev.up ? "뗌" : "누름"}`;
+    case "ui": return `화면 ${ev.section} › ${ev.page || "-"}${ev.layer ? ` (레이어 ${ev.layer})` : ""}${ev.knobs && ev.knobs.some(Boolean) ? ` · 노브 ${ev.knobs.filter(Boolean).join(" ")}` : ""}`;
+    case "param": return `${ev.track != null ? `트랙 ${ev.track + 1} ` : ev.scope ? "전체 " : ""}${ev.label || "#" + ev.id} = ${ev.v}`;
+    case "reload": return `사운드/트랙 바뀜: 엔진 ${ev.engine}, 프리셋 ${ev.preset + 1}${ev.track != null ? `, 트랙 ${ev.track + 1}` : ""}`;
+    case "step": return `시퀀스 스텝 ${ev.index + 1} 바뀜`;
+    case "transport": return ev.playing ? "재생 시작" : "정지";
+    case "punch": return `펀치 인 효과 ${ev.bits ? "0x" + ev.bits.toString(16) : "없음"}`;
+    case "mutate": return `MUTATE 트랙 ${ev.track + 1}`;
+    case "note": return `건반 ${noteName(ev.note)} (${ev.note}) 세기 ${ev.vel}`;
+    case "cc": return `CC${ev.cc} = ${ev.v} (채널 ${ev.ch + 1})`;
+    case "info": return ev.text;
+    default: return ev.kind;
+  }
+}
+/* a parameter's name (DESC: read only), for the monitor */
+async function nameParam(ev) {
+  if (!dev.link || ev.id == null) return;
+  const scope = ev.scope | 0, key = `${scope}:${ev.id}:${scope ? "" : dev.engine}`;
+  let p = descCache.get(key);
+  if (!p) {
+    p = dev.link.request(C.DESC, [scope, ev.id], 800).then((a) => { let i = 9, label; [label, i] = readStr(a, i); return label; }).catch(() => "");
+    descCache.set(key, p);
+  }
+  const label = await p;
+  if (!label) return;
+  ev.label = label;
+  if (ev.li) ev.li.querySelector(".v").textContent = describe(ev);
+  if (run && run.last === ev) renderStatus();
+}
+
+/* ---------------------------------------------------------------------------------------- the monitor */
+const logLines = [];
+let logCount = 0;
+function log(ev, hit) {
+  logCount++;
+  const t = new Date(ev.t || Date.now());
+  const ts = t.toTimeString().slice(0, 8) + "." + String(t.getMilliseconds()).padStart(3, "0");
+  const text = describe(ev);
+  logLines.push(`${ts} ${ev.kind.padEnd(9)} ${text}${ev.raw ? "  [" + hex(ev.raw) + "]" : ""}`);
+  if (logLines.length > 400) logLines.shift();
+  const li = document.createElement("li");
+  if (hit) li.className = "hit";
+  li.innerHTML = `<time>${ts}</time><span class="k">${esc(ev.kind)}${hit ? " ✓" : ""}</span><span><span class="v"></span>${ev.raw && $("raw").checked ? `<br><span class="raw">${hex(ev.raw)}</span>` : ""}</span>`;
+  li.querySelector(".v").textContent = text;
+  ev.li = li;
+  const L = $("log");
+  L.prepend(li);
+  while (L.children.length > 200) L.lastChild.remove();
+  $("moncount").textContent = `· ${logCount}개`;
+}
+function renderCaps() {
+  const it = [["link", "USB 연결"], ["watch", "노브·사운드 변화"], ["perf", "재생·효과"], ["ui", "버튼·페이지"], ["screen", "화면 미러"]];
+  $("caps").innerHTML = it.map(([k, n]) => `<span class="${caps[k] ? "yes" : ""}">${caps[k] ? "✓" : "–"} ${n}</span>`).join("");
+}
+$("copylog").onclick = async () => {
+  const head = [`JIANT FM live tutorial log · ${new Date().toISOString()}`, `firmware: ${dev.version || "?"} · port: ${dev.input ? dev.input.name : "-"}`,
+    `caps: ${Object.entries(caps).map(([k, v]) => `${k}=${v ? 1 : 0}`).join(" ")}`, `step: ${flat[pos].key} (${flat[pos].do || "-"})`, ""];
+  const txt = head.concat(logLines.slice(-200)).join("\n");
+  try { await navigator.clipboard.writeText(txt); $("copied").textContent = "복사했어요"; }
+  catch (_) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove(); $("copied").textContent = "복사했어요"; }
+  setTimeout(() => ($("copied").textContent = ""), 2500);
+};
+$("clearlog").onclick = () => { $("log").replaceChildren(); logLines.length = 0; logCount = 0; $("moncount").textContent = ""; };
+
+/* --------------------------------------------------- the screen mirror (78 SCREEN, 79 SCREEN_DATA) */
+const W = 240, H = 240;
+const scr = { on: false, fb: new Uint16Array(W * H), ctx: $("scr").getContext("2d"), img: null, lut: new Uint32Array(65536), dirty: null, raf: 0, got: false };
+scr.img = scr.ctx.createImageData(W, H);
+for (let c = 0; c < 65536; c++)                                 // RGB565 -> the canvas's RGBA (little-endian words)
+  scr.lut[c] = 0xFF000000 | (((c & 31) * 255 / 31) | 0) << 16 | ((((c >> 5) & 63) * 255 / 63) | 0) << 8 | ((((c >> 11) & 31) * 255 / 31) | 0);
+const scrHash = (c) => ((c >> 11) * 3 + ((c >> 5) & 63) * 5 + (c & 31) * 7) & 63;
+/* a frame: a box's pixels from pixel `start` on, as tokens (each frame its own colour table) -> the box, or null */
+function scrDecode(a, fb) {
+  if (a.length < 12 || a[0] !== 0) return null;
+  const x = a[1] | a[2] << 7, y = a[3] | a[4] << 7, w = a[5] | a[6] << 7, h = a[7] | a[8] << 7, end = w * h;
+  let k = a[9] | a[10] << 7 | a[11] << 14;
+  if (!w || !h || x + w > W || y + h > H) return null;
+  const tab = new Uint16Array(64);
+  let prev = 0;
+  const put = (c, n) => { for (; n > 0 && k < end; n--, k++) fb[(y + ((k / w) | 0)) * W + x + (k % w)] = c; };
+  for (let j = 12; j < a.length;) {
+    const t = a[j++];
+    if (t < 0x40) { prev = tab[t]; put(prev, 1); }
+    else if (t < 0x68) put(prev, t - 0x40 + 1);
+    else if (t < 0x70) put(prev, 41 + (((t & 7) << 7) | (a[j++] | 0)));
+    else { prev = ((t & 15) << 12) | ((a[j] | 0) << 5) | (a[j + 1] | 0); j += 2; tab[scrHash(prev)] = prev; put(prev, 1); }
+  }
+  return { x, y, w, h };
+}
+function onScreenData(a) {
+  if (!scr.on) return;
+  const b = scrDecode(a, scr.fb);
+  if (!b) return;
+  if (!scr.got) { scr.got = true; $("scrwait").hidden = true; }
+  const d = scr.dirty;
+  scr.dirty = !d ? b : { x: Math.min(d.x, b.x), y: Math.min(d.y, b.y), w: Math.max(d.x + d.w, b.x + b.w) - Math.min(d.x, b.x), h: Math.max(d.y + d.h, b.y + b.h) - Math.min(d.y, b.y) };
+  if (!scr.raf) scr.raf = requestAnimationFrame(paint);
+}
+function paint() {
+  scr.raf = 0;
+  const d = scr.dirty;
+  if (!d) return;
+  scr.dirty = null;
+  const px = new Uint32Array(scr.img.data.buffer);
+  for (let y = d.y; y < d.y + d.h; y++) for (let i = y * W + d.x, e = i + d.w; i < e; i++) px[i] = scr.lut[scr.fb[i]];
+  scr.ctx.putImageData(scr.img, 0, 0, d.x, d.y, d.w, d.h);
+}
+async function screenProbe() {
+  try {
+    const a = await dev.link.request(C.SCREEN, [0], 900);       // query: a firmware without the mirror does not answer
+    caps.screen = !a[1];
+  } catch (_) { caps.screen = false; }
+  renderCaps();
+  $("livefig").hidden = !caps.screen;
+  $("mirror").checked = store.get("mirror", true);
+  if (caps.screen && $("mirror").checked) screenOn();
+}
+async function screenOn() {
+  if (!dev.link || scr.on) return;
+  scr.on = true; scr.got = false; $("scrwait").hidden = false; $("scrwait").textContent = "FM-1 화면을 기다리는 중…";
+  scr.fb.fill(0); scr.ctx.fillStyle = "#000"; scr.ctx.fillRect(0, 0, W, H);
+  try { const a = await dev.link.request(C.SCREEN, [1], 900); if (a[1] || !a[2]) throw 0; }
+  catch (_) { scr.on = false; $("scrwait").textContent = "화면 미러를 켜지 못했어요."; }
+}
+function screenOff(tell = true) {
+  if (!scr.on) return;
+  scr.on = false;
+  if (tell && dev.link) dev.link.request(C.SCREEN, [4], 800).catch(() => {});
+}
+$("mirror").onchange = () => { store.set("mirror", $("mirror").checked); if ($("mirror").checked) screenOn(); else { screenOff(); $("scrwait").hidden = false; $("scrwait").textContent = "꺼져 있어요"; } };
+
+/* ------------------------------------------------------------------------------------------ the start */
+$("source").textContent = DATA.source ? `(원본: ${DATA.source})` : "";
+renderCaps();
+show(pos);
+if (navigator.requestMIDIAccess && navigator.permissions) {
+  // (permission given before: connect by itself)
+  navigator.permissions.query({ name: "midi", sysex: true }).then((p) => { if (p.state === "granted") connect(); }).catch(() => {});
+}
+</script>
+</body>
+</html>
