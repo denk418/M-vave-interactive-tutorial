@@ -13,6 +13,7 @@ const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.index
 
 /* runs in the page before its own script: the simulated FM-1 */
 function fakeFm1(cfg) {
+  if (cfg.none) return;                                                    // (the emulator's session: its frame has its own)
   const SECTIONS = ["HOME", "EDIT", "SEQ", "FX", "GLO", "ENV", "LFO", "SCL", "ARP", "SAVE"];
   const UI_LAYERS = ["", "FX", "GLO", "SCL", "EDIT", "SEQ", "REC", "SAVE", "MACRO"];
   const frame = (cmd, a = []) => [0xF0, 0x7D, 0x46, 0x4C, cmd, ...a, 0xF7];
@@ -21,7 +22,11 @@ function fakeFm1(cfg) {
   const input = { id: "in1", name: "FM-1 MIDI", type: "input", state: "connected", connection: "closed", onmidimessage: null,
     open() { this.connection = "open"; return Promise.resolve(this); }, close() { return Promise.resolve(this); },
     addEventListener() {}, removeEventListener() {} };
-  const deliver = (bytes) => setTimeout(() => input.onmidimessage && input.onmidimessage({ data: Uint8Array.from(bytes) }), 1);
+  const listeners = new Set();
+  const deliver = (bytes) => setTimeout(() => {
+    if (cfg.emu) listeners.forEach((f) => f(bytes.slice()));             // (JIANT's emulator: jiantEmu.listen, whole messages)
+    else if (input.onmidimessage) input.onmidimessage({ data: Uint8Array.from(bytes) });
+  }, 1);
   const st = { section: 0, page: "ECOSYSTEM", layer: 0, sel: 0, screenOn: false, watch: 0, eng: [10, 5, 14, 3, 0, 12], pre: [0, 0, 0, 0, 0, 0],
     armed: [0, 0, 0, 0, 0, 0], tr: [0, 1, 2, 3, 4, 5].map(() => Array.from({ length: 64 }, () => ({ n: 0, time: 0, hit: 0 }))),
     p: [0, 1, 2, 3, 4, 5].map(() => ({ 25: 0, 26: 0, 27: 0 })) };
@@ -97,6 +102,12 @@ function fakeFm1(cfg) {
     punch(bits) { deliver(frame(41, [bits & 127, (bits >> 7) & 127, (bits >> 14) & 127, (bits >> 21) & 127, 0])); },
     note(n) { deliver([0x90, n, 100]); setTimeout(() => deliver([0x80, n, 0]), 30); },
   };
+  if (cfg.emu) {                                                           // (web/emu/index-additive.html's window.jiantEmu)
+    let on = false;
+    window.jiantEmu = { on: () => on, sysex: (bytes) => output.send(bytes), listen: (f) => { listeners.add(f); return () => listeners.delete(f); } };
+    window.__switchOn = () => { on = true; };
+    return;
+  }
   navigator.requestMIDIAccess = async () => ({ inputs: new Map([["in1", input]]), outputs: new Map([["out1", output]]), onstatechange: null, sysexEnabled: true });
   if (navigator.permissions) { const q = navigator.permissions.query.bind(navigator.permissions); navigator.permissions.query = (d) => (d && d.name === "midi" ? Promise.resolve({ state: "prompt" }) : q(d)); }
 }
@@ -119,7 +130,7 @@ async function session(browser, cfg, body) {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   try { await body(page); } finally {
-    await check("no page errors", async () => assert.deepStrictEqual(errors, []));
+    await check("no page errors", async () => assert.deepStrictEqual(errors.filter((e) => !(cfg.expect && cfg.expect.test(e))), []));
     await ctx.close();
   }
 }
@@ -539,6 +550,108 @@ async function notOk(page, why) { await sleep(70); assert.strictEqual(await isOk
       assert.deepStrictEqual(after, before);
     });
   });
+
+  const EMU = "https://juanjiant-bit.github.io/JIANT/emu/";
+  console.log("the emulator: JIANT's page in a frame (a stand-in for its firmware), joined as an FM-1");
+  await session(browser, { none: true }, async (page) => {
+    const asked = [];
+    await page.route(EMU + "**", (r) => {
+      const u = r.request().url(); asked.push(u);
+      const cors = { "access-control-allow-origin": "*" };
+      if (u === EMU) return r.fulfill({ status: 200, headers: { ...cors, "content-type": "text/html" }, body: `<!DOCTYPE html><html><head><meta charset="utf-8">
+        <title>JIANT FM emulator</title></head><body><main><p class="keys" id="edition-info">JIANT FM</p><div id="device" style="width:100%;aspect-ratio:1000/624;background:#222">
+        <div id="start"><button id="go" type="button" onclick="__switchOn();this.hidden=true">Switch on</button></div></div>
+        <p class="kofi">Ko-fi</p><footer>GPL-3.0</footer></main><script src="device.js"></script></body></html>` });
+      if (u === EMU + "device.js") return r.fulfill({ status: 200, headers: { ...cors, "content-type": "text/javascript" },
+        body: `(${fakeFm1.toString()})(${JSON.stringify({ version: "JIANT V10.8.96", watchBits: 63, emu: true })});` });
+      return r.fulfill({ status: 404, headers: cors, body: "" });
+    });
+    await check("에뮬레이터로 하기: JIANT's page in a frame of this page, its files from its site (a <base>)", async () => {
+      await page.click("#emubtn");
+      await page.waitForFunction(() => document.body.classList.contains("emumode") && emu.loaded, null, { timeout: 3000 });
+      assert.ok(asked.includes(EMU + "device.js"), "the page's own script not loaded from the site: " + asked.join(" "));
+      const fr = page.frame({ url: /srcdoc/ }) || page.frames().find((f) => f !== page.mainFrame());
+      assert.strictEqual(await fr.evaluate(() => getComputedStyle(document.querySelector(".kofi")).display), "none");
+      assert.match(await page.textContent("#emustat"), /Switch on/);
+      assert.strictEqual(await page.isHidden(".screens"), true);
+    });
+    await check("Switch on in the frame: joined as an FM-1, its screen told, no MIDI keys claimed", async () => {
+      await page.frameLocator("#emuframe").locator("#go").click();
+      await page.waitForFunction(() => /에뮬레이터/.test(document.getElementById("pill").textContent) && ui.known, null, { timeout: 3000 });
+      assert.match(await page.textContent("#pill"), /V10\.8\.96 \(에뮬레이터\)/);
+      assert.match(await page.textContent("#emustat"), /V10\.8\.82 기준/);
+      const c = await page.evaluate(() => ({ ...caps }));
+      assert.deepStrictEqual([c.link, c.watch, c.ui, c.notes, c.screen], [true, true, true, false, false]);
+    });
+    await check("the controlla bonus on the emulator: the kick read from its grid", async () => {
+      await page.click("#emubonus");
+      assert.strictEqual(await page.evaluate(() => flat[pos].key), "controlla.intro");
+      const fr = page.frames().find((f) => f !== page.mainFrame());
+      await fr.evaluate(() => __fm1.screen("SEQ", "STEP"));
+      await page.evaluate(() => go(flat.findIndex((s) => s.key === "controlla.kick")));
+      await sleep(200);
+      await fr.evaluate(() => { __fm1.tap(0, 0); __fm1.tap(7, 0); __fm1.tap(10, 0); });
+      await page.waitForFunction(() => run.ok, null, { timeout: 1500 });
+    });
+    await check("the bass notes on the emulator: T2's steps by TRACK_STEP", async () => {
+      const fr = page.frames().find((f) => f !== page.mainFrame());
+      await fr.evaluate(() => __fm1.reload(0, 7, 1));
+      await page.evaluate(() => go(flat.findIndex((s) => s.key === "controlla.bassnotes")));
+      await sleep(150);
+      await fr.evaluate(() => { __fm1.clear(); __fm1.arm(1); __fm1.write(0, 1); __fm1.write(7, 1); __fm1.write(10, 1); __fm1.arm(0); });
+      await page.waitForFunction(() => run.ok, null, { timeout: 3500 });
+      const sent = await fr.evaluate(() => __fm1.sent.filter((a) => a[0] === 0xF0).map((a) => a[4]));
+      for (const c of sent) assert.ok([1, 5, 6, 10, 22, 25, 27, 30, 31].includes(c), `sent command ${c}`);
+      assert.ok(!sent.includes(78), "SCREEN sent to the emulator");
+    });
+    await check("the mode is kept across a reload; 닫기 gives the FM-1 layout back", async () => {
+      await page.reload();
+      await page.waitForFunction(() => document.body.classList.contains("emumode") && emu.loaded, null, { timeout: 3000 });
+      await page.click("#emubtn");
+      assert.strictEqual(await page.evaluate(() => document.body.classList.contains("emumode")), false);
+      assert.strictEqual(await page.isHidden("#emuwrap"), true);
+      assert.strictEqual(await page.isVisible(".screens"), true);
+      assert.match(await page.textContent("#pill"), /연결 안 됨/);
+    });
+  });
+
+  console.log("the emulator's site out of reach");
+  await session(browser, { none: true, expect: /^Failed to load resource: net::ERR_INTERNET_DISCONNECTED$/ }, async (page) => {
+    await page.route(EMU + "**", (r) => r.abort("internetdisconnected"));
+    await check("says so, with the site's link, and the steps still go by 다음", async () => {
+      await page.click("#emubtn");
+      await page.waitForFunction(() => /불러오지 못했어요/.test(document.getElementById("emustat").textContent), null, { timeout: 3000 });
+      assert.match(await page.innerHTML("#notice"), /juanjiant-bit\.github\.io\/JIANT\/emu\//);
+      await page.click("#emubtn");
+    });
+  });
+
+  const JIANT = process.env.JIANT || path.resolve(__dirname, "..", "..", "juanjiant-bit", "jiant");
+  const fs = require("fs");
+  if (fs.existsSync(path.join(JIANT, "web", "emu", "index-additive.html"))) {
+    console.log("JIANT's own emulator page (web/emu/index-additive.html, no firmware here) in the frame");
+    await session(browser, { none: true }, async (page) => {
+      const types = { html: "text/html", js: "text/javascript", woff: "font/woff", txt: "text/plain" };
+      await page.route(EMU + "**", (r) => {
+        const rel = r.request().url().slice(EMU.length).split("?")[0] || "index-additive.html";
+        const file = path.join(JIANT, "web", rel === "fm1backup.js" ? "" : "emu", rel);
+        if (rel === "felucca.wasm" || !fs.existsSync(file)) return r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" });
+        let body = fs.readFileSync(file);
+        if (rel === "index-additive.html") body = body.toString().replace(/@VERSION@/g, "V10.8.96").replace(/@PREVIEW@/g, "");
+        return r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": types[rel.split(".").pop()] || "application/octet-stream" }, body });
+      });
+      await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
+      await check("its page runs in the frame and offers jiantEmu (off until switched on)", async () => {
+        await page.click("#emubtn");
+        await page.waitForFunction(() => emu.loaded, null, { timeout: 4000 });
+        await sleep(300);
+        const r = await page.evaluate(() => { const w = $("emuframe").contentWindow; return { api: !!w.jiantEmu, on: w.jiantEmu && w.jiantEmu.on(), go: !!w.document.getElementById("go"), base: w.document.baseURI }; });
+        assert.deepStrictEqual(r, { api: true, on: false, go: true, base: EMU });
+        assert.ok(await page.evaluate(() => $("emuframe").offsetHeight > 300), "the frame not fitted to the panel");
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "8-emulator.png") });
+      });
+    });
+  }
 
   console.log("an older JIANT FM: no screen pushes, no screen mirror (WATCH 31)");
   await session(browser, { version: "JIANT V10.7.30", watchBits: 31, screen: false }, async (page) => {

@@ -6,6 +6,8 @@
      This page only reads the FM-1: INFO, DESC, STEP_GET, NAMES, WATCH, PING, TRACK (the query, no argument), TRACK_STEP and
      TRACK_PARAM (their reads: track and index or id, no value) and SCREEN, never a command that changes it.
      The last two chapters (a lo-fi beat in the feel of Idealism's "controlla") are this page's own.
+     Without an FM-1: JIANT's own browser emulator (its site's emu/, fetched when asked) runs in a frame of this page and
+     answers the same commands (its window.jiantEmu, web/emu/editor-api.h).
      Build: node build.mjs (puts the tutorial's data in at the marker below). -->
 <html lang="ko">
 <head>
@@ -122,6 +124,23 @@ h1{font-size:26px;line-height:1.25;margin:8px 0 10px;letter-spacing:-.01em}
 #log li.hit .k{color:var(--ok)}
 footer{padding:4px 20px 28px;color:var(--faint);font-size:12px}
 footer a{color:var(--dim)}
+/* the emulator mode: the step on the left, JIANT's emulator on the right, the chapters under the step */
+.emuwrap{min-width:0;background:#8e8e93;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.emuhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 14px;background:var(--panel);font-size:13px;color:var(--dim)}
+.emuhead b{color:var(--text)}
+.emuhead #emustat{flex:1;min-width:12em}
+.emuhead #emustat.go{color:var(--warn)}.emuhead #emustat.on{color:var(--ok)}.emuhead #emustat.err{color:var(--err)}
+.emuhead a{color:var(--dim)}
+.emuhead .ghost{padding:4px 10px;font-size:12.5px}
+.emukeys{padding:6px 14px 8px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
+.emukeys kbd{font:600 11px var(--mono);border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--text)}
+#emuframe{display:block;width:100%;height:600px;border:0;background:#8e8e93}
+body.emumode .grid{grid-template-columns:minmax(330px,430px) minmax(0,1fr)}
+body.emumode .stage{grid-column:1;grid-row:1;padding:20px 22px 18px}
+body.emumode .side{grid-column:1;grid-row:2;position:static}
+body.emumode .emuwrap{grid-column:2;grid-row:1/span 2;position:sticky;top:64px}
+body.emumode .screens{display:none}
+@media (max-width:980px){body.emumode .grid{grid-template-columns:1fr}body.emumode .stage,body.emumode .side,body.emumode .emuwrap{grid-column:1;grid-row:auto;position:static}body.emumode .side{order:3}}
 @media (max-width:1120px){.grid{grid-template-columns:220px minmax(0,1fr)}.screens{grid-column:1/-1;position:static;grid-template-columns:repeat(auto-fit,minmax(220px,300px))}}
 @media (max-width:760px){.grid{grid-template-columns:1fr;padding:12px;gap:12px}.stage{order:-2}.screens{order:-1}.nav .auto{order:3;flex-basis:100%}.side{position:static}.brand{font-size:14px}.stage{padding:18px}#chapters{grid-template-columns:1fr 1fr}.top{padding:10px 12px}h1{font-size:22px}.where .k{width:100%}}
 </style>
@@ -131,6 +150,7 @@ footer a{color:var(--dim)}
   <div class="brand"><b>JIANT FM</b>실기기 튜토리얼</div>
   <div class="conn">
     <span id="pill" class="pill">연결 안 됨</span>
+    <button id="emubtn" class="ghost" type="button">에뮬레이터로 하기</button>
     <button id="connect" class="primary" type="button">FM-1 연결</button>
   </div>
 </header>
@@ -159,6 +179,18 @@ footer a{color:var(--dim)}
     </div>
   </section>
 
+  <section class="emuwrap" id="emuwrap" hidden aria-label="JIANT FM 에뮬레이터">
+    <div class="emuhead">
+      <b>JIANT FM 에뮬레이터</b><span id="emustat"></span>
+      <button id="emubonus" class="ghost" type="button">controlla 보너스로</button>
+      <a id="emusite" target="_blank" rel="noopener">JIANT 사이트에서 열기 ↗</a>
+    </div>
+    <iframe id="emuframe" title="JIANT FM 에뮬레이터 (JIANT 사이트의 것)" allow="autoplay; midi"></iframe>
+    <div class="emukeys">패널을 한 번 클릭하면 컴퓨터 키보드로도 돼요: <kbd>Z</kbd>–<kbd>'</kbd> <kbd>Q</kbd>–<kbd>O</kbd> 건반 ·
+      <kbd>1</kbd>–<kbd>=</kbd> 버튼(FX … REC) · <kbd>[</kbd> <kbd>]</kbd> OCT · <kbd>↑</kbd> <kbd>↓</kbd> SELECT · <kbd>←</kbd> <kbd>→</kbd> ALGORITHM ·
+      <kbd>Shift</kbd>-클릭은 버튼을 누른 채로. 노브는 위아래로 끌어요.</div>
+  </section>
+
   <aside class="screens">
     <figure class="scr" id="livefig" hidden>
       <div class="wait"><canvas id="scr" width="240" height="240"></canvas><div class="waitmsg" id="scrwait">FM-1 화면을 기다리는 중…</div></div>
@@ -182,6 +214,7 @@ footer a{color:var(--dim)}
         <li>건반 인식은 MENU › CONTROL › MIDI OUT이 <b>KEYS</b>(기본값)나 <b>ALL</b>일 때 돼요.</li>
         <li>Windows에서는 다른 프로그램(DAW, JIANT Studio 등)이 FM-1의 MIDI 포트를 쓰고 있으면 연결이 안 될 수 있어요.</li>
         <li>이 페이지는 FM-1의 상태를 <b>읽기만</b> 해요. 설정이나 곡을 바꾸는 명령은 보내지 않아요.</li>
+        <li>FM-1이 없으면 위의 <b>에뮬레이터로 하기</b>: JIANT 사이트의 에뮬레이터(인터넷 필요)가 이 페이지 안에 열리고, FM-1과 같은 방법으로 확인해요. 에뮬레이터의 건반은 확인할 수 없어요.</li>
       </ul>
     </details>
   </aside>
@@ -226,7 +259,7 @@ const OVERRIDE = {
 const bonus = (id, shot, t, d) => ({ id, key: "controlla." + id, do: "", targets: [], shot, t, d });
 DATA.chapters.push({ id: "controlla", t: "보너스 1: controlla 드럼", d: "Idealism 〈controlla〉 느낌의 lo-fi 힙합 비트를 4트랙으로 만들어요. 먼저 T1 DRUM-X 그리드로 드럼을 찍어요.", steps: [
   bonus("intro", "drumx", "보너스: Idealism 〈controlla〉 따라 만들기",
-    "마지막으로 lo-fi 힙합 비트를 하나 만들어 봐요. 본보기는 Idealism의 〈controlla〉(2017)예요. 약 78–80 BPM의 느긋한 곡이고, 16스텝(한 마디) 루프를 4트랙으로 쌓아요: T1 드럼, T2 베이스, T3 일렉트릭 피아노 코드, T4 벨. 시작하기 전에 원곡을 틀어 놓고 킥과 스네어를 입으로 따라 해 보세요: 쿵(1) – 짝(5) – 쿵쿵(8, 11) – 짝(13). 괄호 안 숫자가 이제 찍을 스텝이에요."),
+    "마지막으로 lo-fi 힙합 비트를 하나 만들어 봐요. FM-1이 없으면 위의 ‘에뮬레이터로 하기’로 브라우저 안의 JIANT FM에서 해도 돼요. 본보기는 Idealism의 〈controlla〉(2017)예요. 약 78–80 BPM의 느긋한 곡이고, 16스텝(한 마디) 루프를 4트랙으로 쌓아요: T1 드럼, T2 베이스, T3 일렉트릭 피아노 코드, T4 벨. 시작하기 전에 원곡을 틀어 놓고 킥과 스네어를 입으로 따라 해 보세요: 쿵(1) – 짝(5) – 쿵쿵(8, 11) – 짝(13). 괄호 안 숫자가 이제 찍을 스텝이에요."),
   bonus("track", "home", "DRUM-X 트랙 고르기",
     "[ALGORITHM]을 돌려 DRUM-X 트랙을 고르세요. 처음 상태라면 T1이 DRUM-X예요."),
   bonus("tempo", "global", "템포 78",
@@ -459,7 +492,7 @@ const HOME_NOTE = "HOME의 ECOSYSTEM·BEING에서는 노브마다 바꾸는 파�
 const SYS2 = OLD("V10.8.82에는 GLO › SYSTEM 2가 없어요. MENU › SYSTEM에서 바꿔요.");
 const RULES = {
   "welcome.how":     { chips: [sel()] },
-  "welcome.emu":     { note: "이 페이지는 실제 FM-1과 함께 써요. 에뮬레이터는 JIANT 매뉴얼 페이지에 있어요." },
+  "welcome.emu":     { note: "FM-1이 없으면 위의 ‘에뮬레이터로 하기’를 누르세요. JIANT 사이트의 에뮬레이터가 이 페이지 안에 열리고, 실기기처럼 단계가 확인돼요(건반 단계만 빼고). 키보드 단축키는 에뮬레이터 아래에 있어요." },
   "panel.master":    { chips: [man("MASTER", "돌리기")], note: "MASTER는 아날로그 볼륨 노브라서 USB로 알려 주지 않아요. 돌려 본 다음 다음을 누르세요." },
   "panel.algorithm": { chips: [ev("ALGORITHM", "돌리기", "watch", T.track)] },
   "panel.presets":   { chips: [ev("PRESETS", "돌리기", "watch", T.preset)] },
@@ -1001,6 +1034,7 @@ function choosePorts() {
 }
 function onPortChange(e) {
   const p = e.port;
+  if (emu.on) return;                         // (the emulator's mode: an FM-1 plugged in waits for FM-1 연결)
   if (dev.input && (p === dev.input || p === dev.output) && p.state === "disconnected") {
     closeLink(); setPill("err", "연결이 끊김");
     notice("FM-1 연결이 끊겼어요. 다시 꽂으면 자동으로 이어져요.");
@@ -1014,19 +1048,21 @@ function closeLink() {
   clearInterval(dev.timer);
   if (dev.link) dev.link.close();
   if (dev.input) dev.input.onmidimessage = null;
+  if (dev.input && dev.input.detach) dev.input.detach();
   dev.link = null; dev.input = null; dev.output = null;
   screenOff(false);
 }
 async function open(input, output) {
   closeLink();
   notice("");
-  setPill("wait", "FM-1과 연결 중…");
+  const isEmu = !!input.emu, who = isEmu ? "에뮬레이터" : "FM-1";
+  setPill("wait", `${who}와 연결 중…`);
   try { await input.open(); await output.open(); }
   catch (e) { setPill("err", "포트를 열 수 없음"); notice("MIDI 포트를 열 수 없어요. 다른 프로그램(DAW, JIANT Studio 등)이 FM-1을 쓰고 있다면 닫고 다시 시도해 주세요.", "err"); return; }
   dev.input = input; dev.output = output; dev.link = new Link(output);
   input.onmidimessage = onMidi;
-  store.set("ports", { i: input.name, o: output.name });
-  Object.assign(caps, { link: true, watch: false, perf: false, ui: false, notes: true, screen: false });
+  if (!isEmu) store.set("ports", { i: input.name, o: output.name });
+  Object.assign(caps, { link: true, watch: false, perf: false, ui: false, notes: !isEmu, screen: false });   // (the emulator's keys: no MIDI out here)
   ui.known = false; dev.playing = null; dev.sel = null; descCache.clear();
   Object.assign(fm, { tracks: null, steps: [], params: [], nm: {}, busy: false, again: false }); fm.names.clear();
   let info = null;
@@ -1036,7 +1072,8 @@ async function open(input, output) {
     log({ kind: "info", text: `INFO ${dev.version}` });
   } else {
     dev.version = "";
-    notice("FM-1이 SysEx에 답하지 않아요. <b>JIANT FM</b> 펌웨어가 맞는지, 포트가 맞는지 확인해 주세요. 지금은 건반만 확인할 수 있어요.");
+    notice(isEmu ? "에뮬레이터가 답하지 않아요. 에뮬레이터 페이지를 다시 불러와 보세요."
+      : "FM-1이 SysEx에 답하지 않아요. <b>JIANT FM</b> 펌웨어가 맞는지, 포트가 맞는지 확인해 주세요. 지금은 건반만 확인할 수 있어요.");
   }
   await watch();
   if (info) {
@@ -1045,12 +1082,14 @@ async function open(input, output) {
       if (t.length >= 2) { dev.sel = t[0]; dev.engine = t[2 + 6 * t[0]] ?? -1; dev.preset = t[3 + 6 * t[0]] ?? -1; }
     } catch (_) {}
   }
-  setPill("on", dev.version ? `연결됨 · ${dev.version}` : `연결됨 · ${input.name}`);
-  $("connect").textContent = "다시 연결";
+  if (dev.input !== input) return;           // (closed meanwhile)
+  setPill("on", (dev.version ? `연결됨 · ${dev.version}` : `연결됨 · ${input.name}`) + (isEmu ? " (에뮬레이터)" : ""));
+  $("connect").textContent = isEmu ? "FM-1 연결" : "다시 연결";
+  if (isEmu) emuSaid();
   renderCaps(); renderWhere(); renderTodo(); renderStatus();
   if (run && run.lanes && !run.ok) readGrid();
   if (run && run.need && !run.ok) probeRead();
-  if (info) screenProbe();
+  if (info && !isEmu) screenProbe();          // (the emulator shows its own screen)
   clearInterval(dev.timer); dev.tick = 0;
   dev.timer = setInterval(keepAlive, 1000);
 }
@@ -1079,7 +1118,101 @@ document.addEventListener("visibilitychange", () => {
   if (scr.on) dev.link.request(C.SCREEN, [1], 800).catch(() => {});
 });
 addEventListener("pagehide", () => { try { if (dev.output) { dev.output.send(frame(C.WATCH, [0])); if (scr.on) dev.output.send(frame(C.SCREEN, [4])); } } catch (_) {} });
-$("connect").onclick = () => { dev.wantPorts = null; if (dev.access) choosePorts(); else connect(); };
+$("connect").onclick = () => { if (emu.on) emuClose(); dev.wantPorts = null; if (dev.access) choosePorts(); else connect(); };
+
+/* ----------------------------------------------- the emulator: JIANT's own (its site's emu/), in a frame of this page
+   The page is fetched and put in the frame as srcdoc with a <base> at the site, so its WebAssembly firmware, worklet and
+   scripts load from there and the frame is this page's origin: its window.jiantEmu (sysex in, listen out: web/emu
+   editor-api.h, as JIANT Studio joins its editor to it) is reached as an FM-1 over USB is, with the same commands */
+const EMU_URL = "https://juanjiant-bit.github.io/JIANT/emu/";
+const emu = { on: false, poll: 0, loaded: false, api: null };
+$("emusite").href = EMU_URL;
+function emuStat(kind, text) { const el = $("emustat"); el.className = kind || ""; el.textContent = text; }
+function emuSaid() {
+  const v = /V(\d+)\.(\d+)\.(\d+)/.exec(dev.version || ""), same = v && v[0] === "V10.8.82";
+  emuStat("on", `켜졌어요 · ${dev.version || "JIANT"}` + (v && !same ? " (이 튜토리얼은 V10.8.82 기준이라 화면 이름이 조금 다를 수 있어요)" : ""));
+}
+async function emuOpen() {
+  if (emu.on) return;
+  emu.on = true; emu.loaded = false; emu.api = null;
+  store.set("emu", true);
+  if (dev.link) closeLink();
+  caps.link = false; ui.known = false;
+  document.body.classList.add("emumode");
+  $("emuwrap").hidden = false; $("emubtn").textContent = "에뮬레이터 닫기"; $("connect").textContent = "FM-1 연결";
+  setPill("wait", "에뮬레이터 불러오는 중…"); notice("");
+  emuStat("", "JIANT 사이트에서 불러오는 중…");
+  renderCaps(); renderWhere(); renderTodo(); renderStatus();
+  let html = "";
+  try {
+    const r = await fetch(EMU_URL, { cache: "no-cache" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    html = await r.text();
+  } catch (e) {
+    if (!emu.on) return;
+    emuStat("err", "불러오지 못했어요");
+    setPill("err", "에뮬레이터 없음");
+    notice(`JIANT 사이트의 에뮬레이터를 불러오지 못했어요(${esc(String(e.message || e))}). 인터넷 연결을 확인해 주세요.
+      <a href="${EMU_URL}" target="_blank" rel="noopener">에뮬레이터를 새 탭에서 열고</a> 이 페이지는 <b>다음</b>으로 따라갈 수도 있어요(자동 확인은 안 돼요).`, "err");
+    return;
+  }
+  if (!emu.on) return;
+  const style = `<style>/* (the live tutorial's frame: the panel and its keys) */ main{max-width:none!important;padding:6px 8px 10px!important}
+    .kofi,#emubar,#pm,#xfer,#edition-info,.keys,footer nav{display:none!important} footer{margin-top:6px!important;font-size:11px!important}</style>`;
+  html = html.replace(/<head(\s[^>]*)?>/i, (m) => `${m}<base href="${EMU_URL}">`).replace(/<\/head>/i, (m) => style + m);
+  const f = $("emuframe");
+  f.onload = () => { emu.loaded = true; emuFit(); };
+  f.srcdoc = html;
+  emuStat("go", "패널의 Switch on을 누르세요 (소리가 나요)");
+  setPill("wait", "에뮬레이터 Switch on 기다리는 중");
+  clearInterval(emu.poll);
+  emu.poll = setInterval(emuPoll, 400);
+}
+function emuClose() {
+  if (!emu.on) return;
+  emu.on = false; emu.api = null;
+  store.set("emu", false);
+  clearInterval(emu.poll);
+  if (!dev.input || dev.input.emu) { closeLink(); caps.link = false; ui.known = false; setPill("", "연결 안 됨"); }
+  const f = $("emuframe");
+  f.onload = null; f.removeAttribute("srcdoc"); f.src = "about:blank";      // (its sound stops with its page)
+  document.body.classList.remove("emumode");
+  $("emuwrap").hidden = true; $("emubtn").textContent = "에뮬레이터로 하기";
+  renderCaps(); renderWhere(); renderTodo(); renderStatus();
+}
+/* the frame's emulator: switched on (its Switch on), then joined as an FM-1; off again (reloaded), let go */
+function emuPoll() {
+  let api = null;
+  try { api = $("emuframe").contentWindow.jiantEmu || null; } catch (_) {}
+  const on = !!(api && api.on());
+  const joined = dev.input && dev.input.emu;
+  if (on && (!joined || emu.api !== api)) emuJoin(api);
+  else if (!on && joined) {
+    closeLink(); caps.link = false; ui.known = false;
+    setPill("wait", "에뮬레이터 꺼짐"); emuStat("go", "패널의 Switch on을 누르세요 (소리가 나요)");
+    renderCaps(); renderWhere(); renderTodo(); renderStatus();
+  }
+  if (emu.loaded) emuFit();
+}
+function emuJoin(api) {
+  emu.api = api;
+  const name = "JIANT FM (에뮬레이터)";
+  const input = { emu: true, name, onmidimessage: null, open: async () => input, close: async () => input, detach: null };
+  input.detach = api.listen((bytes) => { if (input.onmidimessage) input.onmidimessage({ data: Uint8Array.from(bytes) }); });
+  const output = { emu: true, name, open: async () => output, close: async () => output,
+    send: (d) => { if (api.on()) api.sysex(Array.from(d)); } };
+  open(input, output);
+}
+/* the frame as tall as the panel it shows (its page lays the panel out to the frame's width) */
+function emuFit() {
+  try {
+    const b = $("emuframe").contentDocument.body, h = b ? Math.ceil(b.getBoundingClientRect().height) : 0;
+    if (h > 100 && Math.abs(h - $("emuframe").offsetHeight) > 2) $("emuframe").style.height = h + "px";
+  } catch (_) {}
+}
+addEventListener("resize", () => { if (emu.loaded) emuFit(); });
+$("emubtn").onclick = () => (emu.on ? emuClose() : emuOpen());
+$("emubonus").onclick = () => go(flat.findIndex((s) => s.key === "controlla.intro"));
 
 /* ------------------------------------------------------------------------- what comes in from the FM-1 */
 function onMidi(e) {
@@ -1292,7 +1425,8 @@ $("mirror").onchange = () => { store.set("mirror", $("mirror").checked); if ($("
 $("source").textContent = DATA.source ? `(원본: ${DATA.source})` : "";
 renderCaps();
 show(pos);
-if (navigator.requestMIDIAccess && navigator.permissions) {
+if (store.get("emu", false)) emuOpen();        // (the emulator's mode, as it was left)
+else if (navigator.requestMIDIAccess && navigator.permissions) {
   // (permission given before: connect by itself)
   navigator.permissions.query({ name: "midi", sysex: true }).then((p) => { if (p.state === "granted") connect(); }).catch(() => {});
 }
